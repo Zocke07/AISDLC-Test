@@ -6,32 +6,41 @@ In the ZT-AISDLC framework, **Policies** are the authoritative source for all ac
 
 ## Policy Architecture
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                         POLICY ARCHITECTURE                                 │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                             │
-│  ┌─────────────────────────────────────────────────────────────────────┐   │
-│  │                      POLICY DECISION POINT (PDP)                     │   │
-│  │                                                                       │   │
-│  │   ┌─────────────────┐    ┌─────────────────┐    ┌────────────────┐   │   │
-│  │   │ Policy          │    │ Policy          │    │ Decision       │   │   │
-│  │   │ Retrieval       │───▶│ Evaluation      │───▶│ Output         │   │   │
-│  │   └─────────────────┘    └─────────────────┘    └────────────────┘   │   │
-│  │            │                     │                      │             │   │
-│  │            │                     │                      │             │   │
-│  └────────────┼─────────────────────┼──────────────────────┼─────────────┘   │
-│               │                     │                      │                 │
-│               ▼                     ▼                      ▼                 │
-│  ┌─────────────────┐   ┌─────────────────┐   ┌─────────────────────────┐    │
-│  │  POLICY STORE   │   │  CONTEXT        │   │  AUDIT LOG              │    │
-│  │                 │   │  PROVIDERS      │   │                         │    │
-│  │  - Access Ctrl  │   │  - Subject Info │   │  - Decision Record      │    │
-│  │  - Data Protect │   │  - Resource Info│   │  - Policy Applied       │    │
-│  │  - Audit        │   │  - Trust Scores │   │  - Timestamp            │    │
-│  └─────────────────┘   └─────────────────┘   └─────────────────────────┘    │
-│                                                                             │
-└─────────────────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    subgraph Store["🗄️ POLICY STORE"]
+        direction LR
+        AC["Access Control"]
+        DP["Data Protection"]
+        AU["Audit"]
+    end
+    
+    subgraph Context["📊 CONTEXT PROVIDERS"]
+        direction LR
+        SI["Subject Info"]
+        RI["Resource Info"]
+        TS["Trust Scores"]
+    end
+    
+    subgraph PDP["📋 POLICY DECISION POINT"]
+        direction TB
+        PR["Policy Retrieval"]
+        PE["Policy Evaluation"]
+        DO["Decision Output"]
+        PR --> PE --> DO
+    end
+    
+    Store --> PR
+    Context --> PE
+    
+    subgraph Audit["📝 AUDIT LOG"]
+        direction LR
+        DR["Decision Record"]
+        PA["Policy Applied"]
+        TM["Timestamp"]
+    end
+    
+    DO --> Audit
 ```
 
 ## Policy Categories

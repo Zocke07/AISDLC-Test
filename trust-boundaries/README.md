@@ -22,49 +22,42 @@ In the ZT-AISDLC framework, **Trust Boundaries** replace traditional "workflows"
 
 ## Trust Boundary Model
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                         TRUST BOUNDARY ARCHITECTURE                         │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                             │
-│                        POLICY DECISION POINT (PDP)                          │
-│                               ▲        │                                    │
-│                               │        ▼                                    │
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────────────┐  │
-│  │  REQUIREMENTS   │    │     DESIGN      │    │   IMPLEMENTATION        │  │
-│  │     ZONE        │───▶│      ZONE       │───▶│       ZONE              │  │
-│  │                 │    │                 │    │                         │  │
-│  │  [PRD] [FRD]    │    │  [SRD] [API]    │    │  [Code] [Tests]         │  │
-│  └─────────────────┘    └─────────────────┘    └─────────────────────────┘  │
-│          │                     │                        │                   │
-│          │                     │                        │                   │
-│          ▼                     ▼                        ▼                   │
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────────────┐  │
-│  │  REQUIREMENTS   │    │    DESIGN       │    │  IMPLEMENTATION         │  │
-│  │   BOUNDARY      │    │   BOUNDARY      │    │    BOUNDARY             │  │
-│  │                 │    │                 │    │                         │  │
-│  │ [PEP] [Policy]  │    │ [PEP] [Policy]  │    │  [PEP] [Policy]         │  │
-│  └─────────────────┘    └─────────────────┘    └─────────────────────────┘  │
-│          │                     │                        │                   │
-│          └─────────────────────┴────────────────────────┘                   │
-│                                │                                            │
-│                                ▼                                            │
-│                     ┌─────────────────────┐                                 │
-│                     │   VERIFICATION      │                                 │
-│                     │      ZONE           │                                 │
-│                     │                     │                                 │
-│                     │ [Attestations]      │                                 │
-│                     └─────────────────────┘                                 │
-│                                │                                            │
-│                                ▼                                            │
-│                     ┌─────────────────────┐                                 │
-│                     │   DEPLOYMENT        │                                 │
-│                     │      ZONE           │                                 │
-│                     │                     │                                 │
-│                     │ [Manifests]         │                                 │
-│                     └─────────────────────┘                                 │
-│                                                                             │
-└─────────────────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    PDP["📋 POLICY DECISION POINT"]
+    
+    subgraph ReqZone["📝 REQUIREMENTS ZONE"]
+        direction LR
+        PRD["PRD"]
+        FRD["FRD"]
+    end
+    
+    ReqBnd["🚧 REQUIREMENTS BOUNDARY | PEP + Policy"]
+    
+    subgraph DesignZone["🏗️ DESIGN ZONE"]
+        direction LR
+        SRD["SRD"]
+        API["API Spec"]
+    end
+    
+    DesBnd["🚧 DESIGN BOUNDARY | PEP + Policy"]
+    
+    subgraph ImplZone["💻 IMPLEMENTATION ZONE"]
+        direction LR
+        Code["Code"]
+        Tests["Tests"]
+    end
+    
+    ImplBnd["🚧 IMPLEMENTATION BOUNDARY | PEP + Policy"]
+    
+    VerifyZone["✅ VERIFICATION ZONE<br/>Attestations"]
+    DeployZone["🚀 DEPLOYMENT ZONE<br/>Manifests"]
+    
+    PDP <-.-> ReqBnd
+    PDP <-.-> DesBnd
+    PDP <-.-> ImplBnd
+    
+    ReqZone --> ReqBnd --> DesignZone --> DesBnd --> ImplZone --> ImplBnd --> VerifyZone --> DeployZone
 ```
 
 ## Trust Boundary Lifecycle Phases

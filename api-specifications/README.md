@@ -11,54 +11,55 @@ In the ZT-AISDLC framework, **APIs are the primary enforcement surface** for Zer
 
 ## API Enforcement Architecture
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                       API ENFORCEMENT ARCHITECTURE                          │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                             │
-│                           SUBJECT REQUEST                                    │
-│                                │                                            │
-│                                ▼                                            │
-│  ┌─────────────────────────────────────────────────────────────────────┐   │
-│  │                        API GATEWAY (PEP)                             │   │
-│  │  ┌────────────┐ ┌────────────┐ ┌────────────┐ ┌─────────────────┐   │   │
-│  │  │ TLS       │ │ Identity   │ │ Rate       │ │ Request         │   │   │
-│  │  │ Termination│ │ Extraction │ │ Limiting   │ │ Validation      │   │   │
-│  │  └────────────┘ └────────────┘ └────────────┘ └─────────────────┘   │   │
-│  └──────────────────────────────────┬──────────────────────────────────┘   │
-│                                     │                                       │
-│                                     ▼                                       │
-│  ┌─────────────────────────────────────────────────────────────────────┐   │
-│  │                    POLICY DECISION POINT (PDP)                       │   │
-│  │  ┌────────────────┐ ┌────────────────┐ ┌────────────────────────┐   │   │
-│  │  │ Identity       │ │ Policy         │ │ Trust Score            │   │   │
-│  │  │ Verification   │ │ Evaluation     │ │ Calculation            │   │   │
-│  │  └────────────────┘ └────────────────┘ └────────────────────────┘   │   │
-│  │                                                                      │   │
-│  │  ┌────────────────────────────────────────────────────────────────┐ │   │
-│  │  │                    POLICY STORE                                │ │   │
-│  │  │  - Access Control Policies                                     │ │   │
-│  │  │  - Data Protection Policies                                    │ │   │
-│  │  │  - Audit Policies                                              │ │   │
-│  │  └────────────────────────────────────────────────────────────────┘ │   │
-│  └──────────────────────────────────┬──────────────────────────────────┘   │
-│                                     │                                       │
-│                          ACCESS DECISION                                    │
-│                     ┌───────────────┴───────────────┐                       │
-│                     │                               │                       │
-│                     ▼                               ▼                       │
-│              ┌──────────┐                    ┌──────────┐                   │
-│              │  PERMIT  │                    │  DENY    │                   │
-│              └────┬─────┘                    └────┬─────┘                   │
-│                   │                               │                         │
-│                   ▼                               ▼                         │
-│  ┌─────────────────────────┐        ┌─────────────────────────┐            │
-│  │ Forward to Resource    │        │ Return Error Response   │            │
-│  │ Apply Data Policies    │        │ Log Denied Attempt      │            │
-│  │ Log Successful Access  │        │ Update Trust Score      │            │
-│  └─────────────────────────┘        └─────────────────────────┘            │
-│                                                                             │
-└─────────────────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    Request["📨 SUBJECT REQUEST"]
+    Request --> Gateway
+    
+    subgraph Gateway["🔒 API GATEWAY - PEP"]
+        direction LR
+        TLS["TLS Termination"]
+        Identity["Identity Extraction"]
+        Rate["Rate Limiting"]
+        Validation["Request Validation"]
+    end
+    
+    Gateway --> PDP
+    
+    subgraph PDP["📋 POLICY DECISION POINT"]
+        direction TB
+        IDV["Identity Verification"]
+        PE["Policy Evaluation"]
+        TSC["Trust Score Calculation"]
+        IDV --> PE --> TSC
+        
+        subgraph Store["Policy Store"]
+            direction LR
+            ACP["Access Control Policies  "]
+            DPP["Data Protection Policies"]
+            AP["Audit Policies"]
+        end
+        TSC --> Store
+    end
+    
+    PDP --> Decision{"⚖️ ACCESS DECISION"}
+    
+    Decision -->|✅ PERMIT| Permit
+    Decision -->|❌ DENY| Deny
+    
+    subgraph Permit["Permitted Actions"]
+        direction LR
+        P1["Forward to Resource"]
+        P2["Apply Data Policies"]
+        P3["Log Successful Access"]
+    end
+    
+    subgraph Deny["Denied Actions"]
+        direction LR
+        D1["Return Error Response"]
+        D2["Log Denied Attempt"]
+        D3["Update Trust Score"]
+    end
 ```
 
 ## API Security Model

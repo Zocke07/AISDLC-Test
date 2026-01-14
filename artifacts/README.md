@@ -24,48 +24,43 @@ In the ZT-AISDLC framework, **Artifacts** are not merely documentation outputs�
 
 ## Artifact Security Model
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                         ARTIFACT SECURITY MODEL                             │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                             │
-│  ┌─────────────────────────────────────────────────────────────────────┐   │
-│  │                        ARTIFACT ENVELOPE                            │   │
-│  │  ┌────────────────────────────────────────────────────────────────┐ │   │
-│  │  │  METADATA                                                      │ │   │
-│  │  │  - artifact_id: "ART-PRD-001-v1.0"                            │ │   │
-│  │  │  - artifact_type: "PRD"                                       │ │   │
-│  │  │  - classification: "confidential"                             │ │   │
-│  │  │  - created_by: "zt-subject-analyst-00000001"                  │ │   │
-│  │  │  - created_at: "2026-01-14T10:00:00Z"                         │ │   │
-│  │  │  - integrity_hash: "sha256:abc123..."                         │ │   │
-│  │  └────────────────────────────────────────────────────────────────┘ │   │
-│  │  ┌────────────────────────────────────────────────────────────────┐ │   │
-│  │  │  TRACEABILITY                                                  │ │   │
-│  │  │  - parent_artifacts: []                                       │ │   │
-│  │  │  - child_artifacts: ["ART-FRD-001"]                           │ │   │
-│  │  │  - traceability_chain_hash: "sha256:xyz789..."                │ │   │
-│  │  └────────────────────────────────────────────────────────────────┘ │   │
-│  │  ┌────────────────────────────────────────────────────────────────┐ │   │
-│  │  │  ACCESS POLICY                                                 │ │   │
-│  │  │  - read: ["analyst", "architect", "verifier"]                 │ │   │
-│  │  │  - write: ["analyst"]                                         │ │   │
-│  │  │  - verify: ["verifier"]                                       │ │   │
-│  │  │  - policy_id: "POLICY-ART-PRD-001"                            │ │   │
-│  │  └────────────────────────────────────────────────────────────────┘ │   │
-│  │  ┌────────────────────────────────────────────────────────────────┐ │   │
-│  │  │  SIGNATURES                                                    │ │   │
-│  │  │  - creator_signature: "Ed25519:..."                           │ │   │
-│  │  │  - verifier_signatures: ["Ed25519:..."]                       │ │   │
-│  │  │  - approval_signatures: ["Ed25519:..."]                       │ │   │
-│  │  └────────────────────────────────────────────────────────────────┘ │   │
-│  │  ┌────────────────────────────────────────────────────────────────┐ │   │
-│  │  │  CONTENT                                                       │ │   │
-│  │  │  [Actual artifact content - requirements, specifications...]  │ │   │
-│  │  └────────────────────────────────────────────────────────────────┘ │   │
-│  └─────────────────────────────────────────────────────────────────────┘   │
-│                                                                             │
-└─────────────────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    subgraph Envelope["📦 ARTIFACT ENVELOPE"]
+        direction TB
+        
+        subgraph Metadata["📋 METADATA"]
+            M1["<b>artifact_id</b><br/><i>e.g. ART-PRD-001-v1.0</i>"]
+            M2["<b>artifact_type</b><br/><i>e.g. PRD</i>"]
+            M3["<b>classification</b><br/><i>e.g. confidential</i>"]
+            M4["<b>created_by</b><br/><i>e.g. zt-subject-analyst-001</i>"]
+            M5["<b>created_at</b><br/><i>e.g. 2025-01-01T00:00:00Z</i>"]
+            M6["<b>integrity_hash</b><br/><i>e.g. SHA256:abc123...</i>"]
+        end
+        
+        subgraph Trace["🔗 TRACEABILITY"]
+            T1["<b>parent_artifacts</b><br/><i>e.g. []</i>"]
+            T2["<b>child_artifacts</b><br/><i>e.g. [ART-FRD-001]</i>"]
+            T3["<b>chain_hash</b><br/><i>e.g. sha256:xyz789...</i>"]
+        end
+        
+        subgraph Access["🔒 ACCESS POLICY"]
+            A1["<b>read</b><br/><i>e.g. analyst, architect</i>"]
+            A2["<b>write</b><br/><i>e.g. analyst</i>"]
+            A3["<b>verify</b><br/><i>e.g. verifier</i>"]
+            A4["<b>policy_id</b><br/><i>e.g. POLICY-ART-PRD-001</i>"]
+        end
+        
+        subgraph Signatures["✍️ SIGNATURES"]
+            S1["<b>creator_signature</b><br/><i>e.g. Ed25519:...</i>"]
+            S2["<b>verifier_signatures</b><br/><i>e.g. [Ed25519:...]</i>"]
+            S3["<b>approval_signatures</b><br/><i>e.g. [Ed25519:...]</i>"]
+        end
+        
+        Content["📄 <b>CONTENT</b><br/><i>Actual artifact content</i>"]
+        
+        Metadata --> Trace --> Access --> Signatures --> Content
+    end
 ```
 
 ## Artifact Types
@@ -134,28 +129,12 @@ artifact_lifecycle:
 
 The traceability chain is a cryptographic link between artifacts:
 
-```
-PRD-001 (Hash: A)
-    │
-    ├── traceable_to
-    │
-    ▼
-FRD-001 (Hash: B, Parent: A)
-    │
-    ├── traceable_to
-    │
-    ▼
-SRD-001 (Hash: C, Parent: B)
-    │
-    ├── traceable_to
-    │
-    ▼
-IMPL-001 (Hash: D, Parent: C)
-    │
-    ├── traceable_to
-    │
-    ▼
-ATT-001 (Hash: E, Verifies: D, C, B, A)
+```mermaid
+flowchart TB
+    PRD["📄 PRD-001<br/>e.g. Hash: A"] --> FRD["📄 FRD-001<br/>e.g. Hash: B, Parent: A"]
+    FRD --> SRD["📄 SRD-001<br/>e.g. Hash: C, Parent: B"]
+    SRD --> IMPL["💻 IMPL-001<br/>e.g. Hash: D, Parent: C"]
+    IMPL --> ATT["✅ ATT-001<br/>e.g. Hash: E, Verifies: D,C,B,A"]
 ```
 
 ### Chain Verification

@@ -32,14 +32,21 @@ cd ZT-AISDLC
 
 ZT-AISDLC applies Zero Trust security principles to AI-assisted software development:
 
+**Traditional AI SDLC:**
+```mermaid
+flowchart LR
+    Agent["🤖 AI Agent"] -->|executes| Workflow["📋 Workflow"] -->|produces| Document["📄 Document"]
 ```
-Traditional AI SDLC:
-  [AI Agent] → executes → [Workflow] → produces → [Document]
-  
-ZT-AISDLC:
-  [Subject] → authenticated → [API] → authorized → [Boundary] → verified → [Artifact]
-       ↓                        ↓                       ↓              ↓
-   Identity              Policy Eval            Trust Check      Integrity
+
+**ZT-AISDLC (Zero Trust):**
+```mermaid
+flowchart LR
+    Subject["👤 <b>Subject</b><br/><i>🔑 Identity</i>"]
+    API["🔒 <b>API</b><br/><i>📋 Policy Eval</i>"]
+    Boundary["🚧 <b>Boundary</b><br/><i>✅ Trust Check</i>"]
+    Artifact["📄 <b>Artifact</b><br/><i>🔗 Integrity</i>"]
+    
+    Subject -->|authenticated| API -->|authorized| Boundary -->|verified| Artifact
 ```
 
 ### Core Principle: "Never Trust, Always Verify"

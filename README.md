@@ -26,43 +26,25 @@ This framework is designed for:
 
 ## Framework Architecture
 
+```mermaid
+flowchart TB
+    Gateway["🔒 API GATEWAY (PEP)<br/>Identity Verification | Policy Enforcement"]
+    PDP["📋 POLICY DECISION POINT<br/>Attribute-Based Access Control"]
+    
+    Gateway --> PDP
+    PDP --> Core
+    
+    subgraph Core["CORE COMPONENTS"]
+        direction LR
+        Subjects["👤 <b>SUBJECTS</b><br/>Analyst | Architect<br/>Developer | Verifier<br/>Policy Authority"]
+        Artifacts["📄 <b>ARTIFACTS</b><br/>FRD | SRD<br/>Code | Tests<br/>Attestations"]
+        Boundaries["🚧 <b>BOUNDARIES</b><br/>Requirements | Design<br/>Implementation<br/>Verification | Deploy"]
+    end
+    
+    Core --> Audit["🔗 CRYPTOGRAPHIC AUDIT CHAIN<br/>Hash-Linked Traceability | Non-Repudiation"]
 ```
-┌────────────────────────────────────────────────────────────────────────────┐
-│                           ZT-AISDLC ARCHITECTURE                           │
-├────────────────────────────────────────────────────────────────────────────┤
-│                                                                            │
-│  ┌─────────────────────────────────────────────────────────────────────┐   │
-│  │                          API GATEWAY (PEP)                          │   │
-│  │            Identity Verification │ Policy Enforcement               │   │
-│  └─────────────────────────────────────────────────────────────────────┘   │
-│                                    │                                       │
-│                                    ▼                                       │
-│  ┌─────────────────────────────────────────────────────────────────────┐   │
-│  │                     POLICY DECISION POINT (PDP)                     │   │
-│  │              Attribute-Based Access Control (ABAC)                  │   │
-│  └─────────────────────────────────────────────────────────────────────┘   │
-│                                    │                                       │
-│         ┌──────────────────────────┼──────────────────────────┐            │
-│         ▼                          ▼                          ▼            │
-│  ┌─────────────┐           ┌─────────────┐           ┌─────────────┐       │
-│  │  SUBJECTS   │           │ ARTIFACTS   │           │ BOUNDARIES  │       │
-│  │             │           │             │           │             │       │
-│  │ - Analyst   │           │ - FRD       │           │ - Require.  │       │
-│  │ - Architect │   ──▶    │ - SRD       │    ──▶    │ - Design    │       │
-│  │ - Developer │           │ - Code      │           │ - Implement │       │
-│  │ - Verifier  │           │ - Tests     │           │ - Verify    │       │
-│  │ - Policy    │           │ - Attest.   │           │ - Deploy    │       │
-│  └─────────────┘           └─────────────┘           └─────────────┘       │
-│         │                          │                          │            │
-│         └──────────────────────────┼──────────────────────────┘            │
-│                                    ▼                                       │
-│  ┌─────────────────────────────────────────────────────────────────────┐   │
-│  │                     CRYPTOGRAPHIC AUDIT CHAIN                       │   │
-│  │            Hash-Linked Traceability │ Non-Repudiation               │   │
-│  └─────────────────────────────────────────────────────────────────────┘   │
-│                                                                            │
-└────────────────────────────────────────────────────────────────────────────┘
-```
+
+> **Note**: The three core components (Subjects, Artifacts, Boundaries) are **parallel concepts** that work together. Subjects operate within Boundaries to produce Artifacts. They don't have a strict sequential order—they are the building blocks of the framework.
 
 ## Directory Structure
 

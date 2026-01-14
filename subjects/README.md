@@ -53,32 +53,19 @@ subject_identity:
 
 ## Subject Lifecycle
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    SUBJECT LIFECYCLE                            │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                 │
-│  1. REGISTRATION                                                │
-│     └── Subject identity created with zero trust                │
-│                          │                                      │
-│  2. CAPABILITY ASSIGNMENT                                       │
-│     └── Policy Authority grants specific capabilities           │
-│                          │                                      │
-│  3. ACTIVATION                                                  │
-│     └── Subject activated with identity token                   │
-│                          │                                      │
-│  4. OPERATION                                                   │
-│     ├── Every action requires policy evaluation                 │
-│     ├── Trust score updated based on behavior                   │
-│     └── All actions logged for audit                            │
-│                          │                                      │
-│  5. SUSPENSION                                                  │
-│     └── Subject can be suspended if trust violated              │
-│                          │                                      │
-│  6. DEACTIVATION                                                │
-│     └── Subject identity revoked, audit trail preserved         │
-│                                                                 │
-└─────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    R["1️⃣ REGISTRATION<br/>Subject identity created with zero trust"]
+    C["2️⃣ CAPABILITY ASSIGNMENT<br/>Policy Authority grants specific capabilities"]
+    A["3️⃣ ACTIVATION<br/>Subject activated with identity token"]
+    O["4️⃣ OPERATION<br/>• Every action requires policy evaluation<br/>• Trust score updated based on behavior<br/>• All actions logged for audit"]
+    S["5️⃣ SUSPENSION<br/>Subject can be suspended if trust violated"]
+    D["6️⃣ DEACTIVATION<br/>Subject identity revoked, audit trail preserved"]
+    
+    R --> C --> A --> O
+    O --> S
+    S --> D
+    O --> D
 ```
 
 ## Subject Definitions
@@ -151,11 +138,18 @@ All subject-to-subject interactions must:
 3. **Be logged** - Full audit trail of interaction
 4. **Be policy-evaluated** - Access decision made for each interaction
 
-```
-Subject A ──┬──▶ PEP ──▶ PDP ──▶ [Access Decision] ──▶ Subject B
-            │                          │
-            └───────────────────────────┘
-                    (Audit Log)
+```mermaid
+flowchart TB
+    A["👤 Subject A"]
+    PEP["🔒 Policy Enforcement Point"]
+    PDP["📋 Policy Decision Point"]
+    Decision["⚖️ Access Decision"]
+    B["👤 Subject B"]
+    Log["📝 Audit Log"]
+    
+    A --> PEP --> PDP --> Decision --> B
+    PEP --> Log
+    Decision --> Log
 ```
 
 ---

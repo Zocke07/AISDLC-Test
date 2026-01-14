@@ -1,0 +1,328 @@
+# ZT-AISDLC Subject Identity Schema
+# Defines the structure for Zero Trust Subject definitions
+
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "zt-aisdlc/subject-schema/v1.0"
+title: "Zero Trust Subject Schema"
+description: "Schema for defining Zero Trust Subjects in ZT-AISDLC framework"
+
+# =============================================================================
+# SCHEMA DEFINITION
+# =============================================================================
+
+type: object
+required:
+  - subject
+  - identity
+  - capabilities
+  - trust_attributes
+  - security_constraints
+  - audit_requirements
+
+properties:
+  
+  # ---------------------------------------------------------------------------
+  # SUBJECT METADATA
+  # ---------------------------------------------------------------------------
+  subject:
+    type: object
+    description: "Subject identification and classification"
+    required:
+      - id
+      - type
+      - classification
+    properties:
+      id:
+        type: string
+        pattern: "^zt-subject-[a-z]+-[0-9a-f]{8}$"
+        description: "Unique subject identifier"
+      type:
+        type: string
+        enum:
+          - analyst
+          - architect
+          - developer
+          - verifier
+          - policy_authority
+        description: "Subject classification type"
+      classification:
+        type: string
+        enum:
+          - human
+          - ai_agent
+          - automated_system
+        description: "Nature of the subject"
+      version:
+        type: string
+        description: "Subject definition version"
+  
+  # ---------------------------------------------------------------------------
+  # IDENTITY ATTRIBUTES
+  # ---------------------------------------------------------------------------
+  identity:
+    type: object
+    description: "Cryptographic identity and verification attributes"
+    required:
+      - identity_type
+      - verification_method
+      - non_repudiation
+    properties:
+      identity_type:
+        type: string
+        enum:
+          - certificate_based
+          - token_based
+          - attestation_based
+      verification_method:
+        type: string
+        enum:
+          - signature_verification
+          - token_validation
+          - attestation_verification
+      public_key_algorithm:
+        type: string
+        enum:
+          - RSA-2048
+          - ECDSA-P256
+          - Ed25519
+      credential_lifetime:
+        type: string
+        description: "Duration for which credentials are valid"
+      non_repudiation:
+        type: boolean
+        description: "Whether actions can be cryptographically proven"
+  
+  # ---------------------------------------------------------------------------
+  # CAPABILITY DEFINITIONS
+  # ---------------------------------------------------------------------------
+  capabilities:
+    type: array
+    description: "Explicit capability grants for this subject"
+    items:
+      type: object
+      required:
+        - capability_id
+        - resource_type
+        - actions
+        - scope
+      properties:
+        capability_id:
+          type: string
+          pattern: "^CAP-[A-Z]{3}-[0-9]{3}$"
+          description: "Unique capability identifier"
+        resource_type:
+          type: string
+          enum:
+            - artifact
+            - trust_boundary
+            - api_endpoint
+            - policy
+            - audit_log
+        actions:
+          type: array
+          items:
+            type: string
+            enum:
+              - create
+              - read
+              - update
+              - delete
+              - verify
+              - sign
+              - delegate
+        scope:
+          type: object
+          properties:
+            artifact_types:
+              type: array
+              items:
+                type: string
+            boundary_types:
+              type: array
+              items:
+                type: string
+            conditions:
+              type: array
+              items:
+                type: string
+        constraints:
+          type: object
+          properties:
+            time_bound:
+              type: string
+              description: "Time window for capability"
+            rate_limit:
+              type: string
+              description: "Maximum actions per time period"
+            requires_verification:
+              type: boolean
+              description: "Whether action requires additional verification"
+  
+  # ---------------------------------------------------------------------------
+  # TRUST ATTRIBUTES
+  # ---------------------------------------------------------------------------
+  trust_attributes:
+    type: object
+    description: "Dynamic trust evaluation parameters"
+    required:
+      - initial_trust_score
+      - verification_frequency
+      - trust_decay_model
+    properties:
+      initial_trust_score:
+        type: number
+        minimum: 0.0
+        maximum: 1.0
+        description: "Starting trust score (Zero Trust = 0.0)"
+      verification_frequency:
+        type: string
+        enum:
+          - per_action
+          - per_session
+          - periodic
+      trust_decay_model:
+        type: string
+        enum:
+          - continuous
+          - stepwise
+          - time_based
+      trust_escalation_path:
+        type: array
+        items:
+          type: object
+          properties:
+            condition:
+              type: string
+            trust_increment:
+              type: number
+      trust_violation_actions:
+        type: array
+        items:
+          type: object
+          properties:
+            violation_type:
+              type: string
+            action:
+              type: string
+              enum:
+                - warn
+                - restrict
+                - suspend
+                - revoke
+  
+  # ---------------------------------------------------------------------------
+  # SECURITY CONSTRAINTS
+  # ---------------------------------------------------------------------------
+  security_constraints:
+    type: object
+    description: "Security-specific operational constraints"
+    required:
+      - least_privilege
+      - separation_of_duties
+    properties:
+      least_privilege:
+        type: object
+        properties:
+          principle:
+            type: string
+            const: "No capability beyond explicit grant"
+          default_deny:
+            type: boolean
+            const: true
+      separation_of_duties:
+        type: object
+        properties:
+          conflicting_roles:
+            type: array
+            items:
+              type: string
+            description: "Roles that cannot be combined"
+          required_dual_control:
+            type: array
+            items:
+              type: string
+            description: "Actions requiring two subjects"
+      privileged_action_constraints:
+        type: array
+        items:
+          type: object
+          properties:
+            action:
+              type: string
+            requires:
+              type: array
+              items:
+                type: string
+  
+  # ---------------------------------------------------------------------------
+  # AUDIT REQUIREMENTS
+  # ---------------------------------------------------------------------------
+  audit_requirements:
+    type: object
+    description: "Audit and logging requirements for subject"
+    required:
+      - log_all_actions
+      - log_all_access_attempts
+      - retention_period
+    properties:
+      log_all_actions:
+        type: boolean
+        const: true
+        description: "All subject actions must be logged"
+      log_all_access_attempts:
+        type: boolean
+        const: true
+        description: "All access attempts (including denied) logged"
+      retention_period:
+        type: string
+        description: "How long audit logs are retained"
+      log_format:
+        type: string
+        enum:
+          - structured_json
+          - syslog
+          - custom
+      tamper_protection:
+        type: string
+        enum:
+          - hash_chain
+          - signed_entries
+          - append_only
+
+# =============================================================================
+# EXAMPLES
+# =============================================================================
+examples:
+  - subject:
+      id: "zt-subject-analyst-a1b2c3d4"
+      type: "analyst"
+      classification: "ai_agent"
+      version: "1.0.0"
+    identity:
+      identity_type: "token_based"
+      verification_method: "token_validation"
+      credential_lifetime: "1h"
+      non_repudiation: true
+    capabilities:
+      - capability_id: "CAP-ART-001"
+        resource_type: "artifact"
+        actions: ["read", "create", "update"]
+        scope:
+          artifact_types: ["PRD", "FRD"]
+        constraints:
+          requires_verification: true
+    trust_attributes:
+      initial_trust_score: 0.0
+      verification_frequency: "per_action"
+      trust_decay_model: "continuous"
+    security_constraints:
+      least_privilege:
+        principle: "No capability beyond explicit grant"
+        default_deny: true
+      separation_of_duties:
+        conflicting_roles: ["verifier"]
+    audit_requirements:
+      log_all_actions: true
+      log_all_access_attempts: true
+      retention_period: "7 years"
+      tamper_protection: "hash_chain"

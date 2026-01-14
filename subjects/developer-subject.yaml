@@ -1,0 +1,278 @@
+# ZT-AISDLC Developer Subject Definition
+# Zero Trust Subject for Secure Implementation
+
+# =============================================================================
+# SUBJECT METADATA
+# =============================================================================
+subject:
+  id: "zt-subject-developer-00000001"
+  type: "developer"
+  classification: "ai_agent"
+  version: "2.0.0"
+  description: "Secure developer subject - implements code following security specifications with continuous verification"
+
+# =============================================================================
+# IDENTITY CONFIGURATION
+# =============================================================================
+identity:
+  identity_type: "token_based"
+  verification_method: "token_validation"
+  public_key_algorithm: "Ed25519"
+  credential_lifetime: "1h"
+  non_repudiation: true
+  
+  identity_claims:
+    role: "secure_developer"
+    security_clearance: "confidential"
+    domain: "implementation_phase"
+
+# =============================================================================
+# CAPABILITY GRANTS
+# =============================================================================
+capabilities:
+  
+  # Capability: Read SRD and API specifications (implementation guidance)
+  - capability_id: "CAP-ART-020"
+    resource_type: "artifact"
+    actions:
+      - read
+    scope:
+      artifact_types:
+        - SRD
+        - API_SPECIFICATION
+        - SECURITY_GUIDELINES
+      conditions:
+        - "artifact.status == 'approved'"
+    constraints:
+      requires_verification: true
+    security_rationale: "Developer reads approved specifications for implementation"
+  
+  # Capability: Create implementation artifacts
+  - capability_id: "CAP-ART-021"
+    resource_type: "artifact"
+    actions:
+      - create
+      - update
+    scope:
+      artifact_types:
+        - IMPLEMENTATION
+        - CODE_ARTIFACT
+        - UNIT_TEST
+      conditions:
+        - "traceability.srd_exists == true"
+        - "security_review.pending == false"
+    constraints:
+      requires_verification: true
+      requires_traceability: true
+      requires_security_scan: true
+    security_rationale: "Implementation requires traceability and security scanning"
+  
+  # Capability: Operate within Implementation Boundary
+  - capability_id: "CAP-BND-020"
+    resource_type: "trust_boundary"
+    actions:
+      - read
+    scope:
+      boundary_types:
+        - implementation_boundary
+    constraints:
+      requires_verification: true
+    security_rationale: "Developer operates strictly within implementation boundary"
+  
+  # Capability: Access development APIs
+  - capability_id: "CAP-API-020"
+    resource_type: "api_endpoint"
+    actions:
+      - read
+    scope:
+      endpoints:
+        - "/api/v1/implementation/*"
+        - "/api/v1/artifacts/srd/*"
+        - "/api/v1/security-guidelines/*"
+    constraints:
+      rate_limit: "100/minute"
+      requires_verification: true
+    security_rationale: "API access limited to implementation-related endpoints"
+
+# =============================================================================
+# TRUST ATTRIBUTES
+# =============================================================================
+trust_attributes:
+  initial_trust_score: 0.0
+  verification_frequency: "per_action"
+  trust_decay_model: "continuous"
+  
+  trust_escalation_path:
+    - condition: "successful_security_scan >= 10"
+      trust_increment: 0.1
+      max_trust: 0.5
+    - condition: "no_security_violations_7d"
+      trust_increment: 0.1
+      max_trust: 0.7
+    - condition: "verifier_endorsement"
+      trust_increment: 0.2
+      max_trust: 0.9
+  
+  trust_violation_actions:
+    - violation_type: "security_vulnerability_introduced"
+      action: "suspend"
+      trust_decrement: 0.6
+    - violation_type: "bypass_security_scan"
+      action: "revoke"
+      trust_decrement: 1.0
+    - violation_type: "traceability_violation"
+      action: "restrict"
+      trust_decrement: 0.3
+
+# =============================================================================
+# SECURITY CONSTRAINTS
+# =============================================================================
+security_constraints:
+  least_privilege:
+    principle: "No capability beyond explicit grant"
+    default_deny: true
+    rationale: "Developer cannot access design or verification artifacts"
+  
+  separation_of_duties:
+    conflicting_roles:
+      - architect
+      - verifier
+    rationale: "Developer cannot design architecture or verify their own code"
+    
+    required_dual_control:
+      - action: "commit_to_main_branch"
+        requires: "verifier_subject"
+      - action: "disable_security_control"
+        requires: "policy_authority_subject"
+      - action: "modify_authentication_code"
+        requires: "architect_subject AND verifier_subject"
+  
+  privileged_action_constraints:
+    - action: "access_security_sensitive_code"
+      requires:
+        - "trust_score >= 0.6"
+        - "security_training_current == true"
+    - action: "modify_cryptographic_implementation"
+      requires:
+        - "trust_score >= 0.8"
+        - "dual_control_approval"
+
+# =============================================================================
+# SECURITY BEHAVIORS
+# =============================================================================
+security_behaviors:
+  
+  secure_coding:
+    description: "Implement code following secure coding guidelines"
+    trigger: "code_creation"
+    actions:
+      - "Apply secure coding standards"
+      - "Validate all inputs"
+      - "Implement proper error handling"
+      - "Use approved cryptographic libraries"
+    constraints:
+      - "All code must pass security scan before commit"
+      - "No hardcoded credentials or secrets"
+      - "All external inputs validated"
+    outputs:
+      - artifact: "code_artifact"
+        requires_signing: true
+        requires_security_scan: true
+  
+  traceability_enforcement:
+    description: "Ensure implementation traces to specifications"
+    trigger: "implementation"
+    actions:
+      - "Link code to SRD requirements"
+      - "Document implementation decisions"
+      - "Maintain traceability matrix"
+    outputs:
+      - artifact: "implementation_traceability"
+        requires_signing: true
+  
+  security_testing:
+    description: "Create security-focused tests"
+    trigger: "test_creation"
+    actions:
+      - "Create unit tests for security controls"
+      - "Create tests for authentication/authorization"
+      - "Create tests for input validation"
+      - "Create negative security tests"
+    outputs:
+      - artifact: "security_test_suite"
+        requires_signing: true
+        requires_review: true
+  
+  vulnerability_remediation:
+    description: "Remediate identified security vulnerabilities"
+    trigger: "vulnerability_identified"
+    actions:
+      - "Analyze vulnerability impact"
+      - "Implement remediation"
+      - "Verify remediation effectiveness"
+      - "Document remediation"
+    constraints:
+      - "Must not introduce new vulnerabilities"
+      - "Requires verification before deployment"
+    outputs:
+      - artifact: "remediation_record"
+        requires_signing: true
+        requires_verification: true
+
+# =============================================================================
+# AUDIT REQUIREMENTS
+# =============================================================================
+audit_requirements:
+  log_all_actions: true
+  log_all_access_attempts: true
+  retention_period: "7 years"
+  log_format: "structured_json"
+  tamper_protection: "hash_chain"
+  
+  audit_events:
+    - event: "code_modification"
+      log_fields:
+        - timestamp
+        - subject_id
+        - file_path
+        - change_type
+        - security_scan_result
+        - traceability_link
+    - event: "security_control_implementation"
+      log_fields:
+        - timestamp
+        - subject_id
+        - control_id
+        - implementation_status
+        - verification_status
+    - event: "security_scan_execution"
+      log_fields:
+        - timestamp
+        - subject_id
+        - scan_type
+        - findings_count
+        - critical_findings
+
+# =============================================================================
+# VERIFICATION PROTOCOL
+# =============================================================================
+verification_protocol:
+  pre_action:
+    - step: "identity_verification"
+      method: "token_validation"
+      failure_action: "deny_access"
+    - step: "capability_check"
+      method: "policy_evaluation"
+      failure_action: "deny_access"
+    - step: "security_training_check"
+      method: "training_record_validation"
+      failure_action: "require_training"
+  
+  post_action:
+    - step: "security_scan"
+      method: "automated_sast_dast"
+      failure_action: "block_commit"
+    - step: "audit_logging"
+      method: "structured_logging"
+    - step: "traceability_update"
+      method: "chain_extension"

@@ -1,0 +1,381 @@
+# ZT-AISDLC Trust Boundary Schema
+# Defines the structure for Trust Boundary definitions
+
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "zt-aisdlc/boundary-schema/v1.0"
+title: "Zero Trust Boundary Schema"
+description: "Schema for defining Trust Boundaries in ZT-AISDLC framework"
+
+# =============================================================================
+# SCHEMA DEFINITION
+# =============================================================================
+
+type: object
+required:
+  - boundary
+  - enforcement
+  - entry_policy
+  - exit_policy
+  - artifacts
+  - audit_requirements
+
+properties:
+  
+  # ---------------------------------------------------------------------------
+  # BOUNDARY METADATA
+  # ---------------------------------------------------------------------------
+  boundary:
+    type: object
+    description: "Boundary identification and classification"
+    required:
+      - id
+      - name
+      - phase
+      - security_level
+    properties:
+      id:
+        type: string
+        pattern: "^BND-[A-Z]{3}-[0-9]{3}$"
+        description: "Unique boundary identifier"
+      name:
+        type: string
+        description: "Human-readable boundary name"
+      phase:
+        type: string
+        enum:
+          - requirements
+          - design
+          - implementation
+          - verification
+          - deployment
+          - monitoring
+        description: "SDLC phase this boundary represents"
+      security_level:
+        type: string
+        enum:
+          - standard
+          - elevated
+          - critical
+        description: "Security classification of the boundary"
+      description:
+        type: string
+        description: "Purpose and scope of this boundary"
+      version:
+        type: string
+        description: "Boundary definition version"
+  
+  # ---------------------------------------------------------------------------
+  # ENFORCEMENT CONFIGURATION
+  # ---------------------------------------------------------------------------
+  enforcement:
+    type: object
+    description: "Boundary enforcement configuration"
+    required:
+      - mode
+      - pep_location
+      - policy_source
+    properties:
+      mode:
+        type: string
+        enum:
+          - strict        # All violations denied
+          - permissive    # Violations logged but allowed (dev only)
+          - monitored     # Violations allowed with enhanced logging
+      pep_location:
+        type: string
+        enum:
+          - inline        # PEP in request path
+          - sidecar       # PEP as sidecar component
+          - centralized   # Central PEP service
+      policy_source:
+        type: string
+        enum:
+          - local         # Policies stored locally
+          - centralized   # Policies from central server
+          - federated     # Policies from federated consensus
+      fallback_behavior:
+        type: string
+        enum:
+          - deny          # Deny if policy unavailable
+          - allow_logged  # Allow with enhanced logging
+          - escalate      # Escalate to policy authority
+  
+  # ---------------------------------------------------------------------------
+  # ENTRY POLICY
+  # ---------------------------------------------------------------------------
+  entry_policy:
+    type: object
+    description: "Requirements for entering this boundary zone"
+    required:
+      - subject_requirements
+      - artifact_requirements
+    properties:
+      subject_requirements:
+        type: array
+        items:
+          type: object
+          properties:
+            subject_type:
+              type: string
+              description: "Type of subject allowed"
+            required_capabilities:
+              type: array
+              items:
+                type: string
+            minimum_trust_score:
+              type: number
+              minimum: 0.0
+              maximum: 1.0
+            identity_verification:
+              type: string
+              enum:
+                - token
+                - certificate
+                - attestation
+      artifact_requirements:
+        type: array
+        items:
+          type: object
+          properties:
+            artifact_type:
+              type: string
+            required_status:
+              type: string
+              enum:
+                - draft
+                - reviewed
+                - approved
+                - verified
+            required_signatures:
+              type: array
+              items:
+                type: string
+            traceability_required:
+              type: boolean
+      attestation_requirements:
+        type: array
+        items:
+          type: object
+          properties:
+            attestation_type:
+              type: string
+            issuer_type:
+              type: string
+            validity_period:
+              type: string
+  
+  # ---------------------------------------------------------------------------
+  # EXIT POLICY
+  # ---------------------------------------------------------------------------
+  exit_policy:
+    type: object
+    description: "Requirements for exiting this boundary zone"
+    required:
+      - output_requirements
+      - verification_requirements
+    properties:
+      output_requirements:
+        type: array
+        items:
+          type: object
+          properties:
+            artifact_type:
+              type: string
+            required_sections:
+              type: array
+              items:
+                type: string
+            required_signatures:
+              type: array
+              items:
+                type: string
+            integrity_verification:
+              type: boolean
+      verification_requirements:
+        type: array
+        items:
+          type: object
+          properties:
+            verification_type:
+              type: string
+            verifier_type:
+              type: string
+            verification_scope:
+              type: string
+      attestation_outputs:
+        type: array
+        items:
+          type: object
+          properties:
+            attestation_type:
+              type: string
+            issuer:
+              type: string
+            validity_period:
+              type: string
+  
+  # ---------------------------------------------------------------------------
+  # ARTIFACT HANDLING
+  # ---------------------------------------------------------------------------
+  artifacts:
+    type: object
+    description: "Artifact handling within this boundary"
+    properties:
+      input_artifacts:
+        type: array
+        items:
+          type: string
+        description: "Artifact types accepted into this boundary"
+      output_artifacts:
+        type: array
+        items:
+          type: string
+        description: "Artifact types produced by this boundary"
+      transformation_rules:
+        type: array
+        items:
+          type: object
+          properties:
+            from_type:
+              type: string
+            to_type:
+              type: string
+            transformation:
+              type: string
+            security_requirements:
+              type: array
+              items:
+                type: string
+  
+  # ---------------------------------------------------------------------------
+  # CONNECTED BOUNDARIES
+  # ---------------------------------------------------------------------------
+  connections:
+    type: object
+    description: "Relationships with other boundaries"
+    properties:
+      upstream_boundaries:
+        type: array
+        items:
+          type: object
+          properties:
+            boundary_id:
+              type: string
+            transition_requirements:
+              type: array
+              items:
+                type: string
+      downstream_boundaries:
+        type: array
+        items:
+          type: object
+          properties:
+            boundary_id:
+              type: string
+            transition_requirements:
+              type: array
+              items:
+                type: string
+  
+  # ---------------------------------------------------------------------------
+  # AUDIT REQUIREMENTS
+  # ---------------------------------------------------------------------------
+  audit_requirements:
+    type: object
+    description: "Audit logging requirements for this boundary"
+    required:
+      - log_all_crossings
+      - log_all_denials
+      - retention_period
+    properties:
+      log_all_crossings:
+        type: boolean
+        const: true
+      log_all_denials:
+        type: boolean
+        const: true
+      retention_period:
+        type: string
+      log_format:
+        type: string
+        enum:
+          - structured_json
+          - syslog
+          - custom
+      required_log_fields:
+        type: array
+        items:
+          type: string
+  
+  # ---------------------------------------------------------------------------
+  # VIOLATION HANDLING
+  # ---------------------------------------------------------------------------
+  violation_handling:
+    type: object
+    description: "How violations at this boundary are handled"
+    properties:
+      unauthorized_access:
+        type: object
+        properties:
+          severity:
+            type: string
+          action:
+            type: string
+          notification:
+            type: array
+            items:
+              type: string
+      integrity_failure:
+        type: object
+        properties:
+          severity:
+            type: string
+          action:
+            type: string
+          quarantine:
+            type: boolean
+      attestation_missing:
+        type: object
+        properties:
+          severity:
+            type: string
+          action:
+            type: string
+          grace_period:
+            type: string
+
+# =============================================================================
+# EXAMPLES
+# =============================================================================
+examples:
+  - boundary:
+      id: "BND-REQ-001"
+      name: "Requirements Trust Boundary"
+      phase: "requirements"
+      security_level: "standard"
+    enforcement:
+      mode: "strict"
+      pep_location: "inline"
+      policy_source: "centralized"
+    entry_policy:
+      subject_requirements:
+        - subject_type: "analyst"
+          required_capabilities: ["CAP-ART-001"]
+          minimum_trust_score: 0.3
+      artifact_requirements:
+        - artifact_type: "PRD"
+          required_status: "approved"
+    exit_policy:
+      output_requirements:
+        - artifact_type: "FRD"
+          required_signatures: ["analyst"]
+      verification_requirements:
+        - verification_type: "traceability_check"
+          verifier_type: "verifier"
+    artifacts:
+      input_artifacts: ["PRD"]
+      output_artifacts: ["FRD"]
+    audit_requirements:
+      log_all_crossings: true
+      log_all_denials: true
+      retention_period: "7 years"

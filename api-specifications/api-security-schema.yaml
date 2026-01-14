@@ -1,0 +1,416 @@
+# ZT-AISDLC API Security Schema
+# Defines the security specification structure for all APIs
+
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "zt-aisdlc/api-security-schema/v1.0"
+title: "Zero Trust API Security Schema"
+description: "Schema for API security specifications in ZT-AISDLC framework"
+
+# =============================================================================
+# SCHEMA DEFINITION
+# =============================================================================
+
+type: object
+required:
+  - api_metadata
+  - security_specification
+  - enforcement_points
+  - audit_specification
+
+properties:
+  
+  # ---------------------------------------------------------------------------
+  # API METADATA
+  # ---------------------------------------------------------------------------
+  api_metadata:
+    type: object
+    required:
+      - api_id
+      - endpoint
+      - method
+      - security_level
+      - version
+    properties:
+      api_id:
+        type: string
+        pattern: "^API-[A-Z]{3}-[0-9]{3}$"
+      endpoint:
+        type: string
+        description: "API endpoint path"
+      method:
+        type: string
+        enum:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+      security_level:
+        type: string
+        enum:
+          - standard
+          - elevated
+          - critical
+      version:
+        type: string
+      description:
+        type: string
+      traceability:
+        type: object
+        properties:
+          implements_requirement:
+            type: string
+          srd_reference:
+            type: string
+  
+  # ---------------------------------------------------------------------------
+  # SECURITY SPECIFICATION
+  # ---------------------------------------------------------------------------
+  security_specification:
+    type: object
+    required:
+      - authentication
+      - authorization
+      - input_validation
+    properties:
+      
+      transport:
+        type: object
+        properties:
+          tls_required:
+            type: boolean
+            const: true
+          min_tls_version:
+            type: string
+            enum:
+              - "TLS 1.2"
+              - "TLS 1.3"
+          mutual_tls:
+            type: string
+            enum:
+              - required
+              - optional
+              - not_required
+          certificate_validation:
+            type: string
+            enum:
+              - strict
+              - standard
+      
+      authentication:
+        type: object
+        required:
+          - required
+          - methods
+        properties:
+          required:
+            type: boolean
+          methods:
+            type: array
+            items:
+              type: object
+              properties:
+                method:
+                  type: string
+                  enum:
+                    - bearer_token
+                    - api_key
+                    - mutual_tls
+                    - certificate
+                token_validation:
+                  type: object
+                  properties:
+                    issuer:
+                      type: string
+                    audience:
+                      type: string
+                    algorithms:
+                      type: array
+                      items:
+                        type: string
+                    expiration_required:
+                      type: boolean
+      
+      authorization:
+        type: object
+        required:
+          - model
+          - policy_reference
+        properties:
+          model:
+            type: string
+            enum:
+              - ABAC
+              - RBAC
+              - capability_based
+          policy_reference:
+            type: string
+          required_capabilities:
+            type: array
+            items:
+              type: string
+          minimum_trust_score:
+            type: number
+            minimum: 0.0
+            maximum: 1.0
+          additional_constraints:
+            type: array
+            items:
+              type: string
+      
+      input_validation:
+        type: object
+        properties:
+          schema_validation:
+            type: boolean
+          content_type_enforcement:
+            type: boolean
+          max_body_size:
+            type: string
+          parameters:
+            type: array
+            items:
+              type: object
+              properties:
+                name:
+                  type: string
+                type:
+                  type: string
+                required:
+                  type: boolean
+                validation_rules:
+                  type: array
+                  items:
+                    type: string
+                security_purpose:
+                  type: string
+      
+      rate_limiting:
+        type: object
+        properties:
+          enabled:
+            type: boolean
+          limit:
+            type: string
+          window:
+            type: string
+          scope:
+            type: string
+            enum:
+              - per_subject
+              - per_ip
+              - global
+          response_on_exceed:
+            type: integer
+      
+      request_signing:
+        type: object
+        properties:
+          required:
+            type: boolean
+          algorithm:
+            type: string
+          signed_content:
+            type: array
+            items:
+              type: string
+  
+  # ---------------------------------------------------------------------------
+  # ENFORCEMENT POINTS
+  # ---------------------------------------------------------------------------
+  enforcement_points:
+    type: object
+    properties:
+      
+      pre_request:
+        type: array
+        items:
+          type: object
+          properties:
+            check:
+              type: string
+            enforcement:
+              type: string
+              enum:
+                - block
+                - warn
+                - log
+            failure_response:
+              type: integer
+      
+      request_processing:
+        type: array
+        items:
+          type: object
+          properties:
+            check:
+              type: string
+            enforcement:
+              type: string
+            failure_response:
+              type: integer
+      
+      post_response:
+        type: array
+        items:
+          type: object
+          properties:
+            action:
+              type: string
+  
+  # ---------------------------------------------------------------------------
+  # RESPONSE SPECIFICATION
+  # ---------------------------------------------------------------------------
+  response_specification:
+    type: object
+    properties:
+      
+      success_response:
+        type: object
+        properties:
+          status_code:
+            type: integer
+          include_audit_reference:
+            type: boolean
+          include_integrity_hash:
+            type: boolean
+      
+      error_responses:
+        type: array
+        items:
+          type: object
+          properties:
+            condition:
+              type: string
+            status_code:
+              type: integer
+            error_code:
+              type: string
+            include_details:
+              type: boolean
+              description: "Security consideration: avoid leaking internal details"
+      
+      security_headers:
+        type: array
+        items:
+          type: object
+          properties:
+            header:
+              type: string
+            value:
+              type: string
+  
+  # ---------------------------------------------------------------------------
+  # AUDIT SPECIFICATION
+  # ---------------------------------------------------------------------------
+  audit_specification:
+    type: object
+    required:
+      - log_request
+      - log_response
+      - retention_period
+    properties:
+      log_request:
+        type: boolean
+      log_response:
+        type: boolean
+      log_body:
+        type: string
+        enum:
+          - always
+          - never
+          - on_error
+          - on_elevated_action
+      log_fields:
+        type: array
+        items:
+          type: string
+      retention_period:
+        type: string
+      tamper_protection:
+        type: string
+        enum:
+          - hash_chain
+          - signed_entries
+          - append_only
+
+# =============================================================================
+# EXAMPLE
+# =============================================================================
+examples:
+  - api_metadata:
+      api_id: "API-ART-001"
+      endpoint: "/api/v1/artifacts/{artifact_id}"
+      method: "GET"
+      security_level: "standard"
+      version: "1.0.0"
+      description: "Read artifact by ID"
+      traceability:
+        implements_requirement: "AUTH-001"
+        srd_reference: "ART-SRD-001"
+    security_specification:
+      transport:
+        tls_required: true
+        min_tls_version: "TLS 1.3"
+        mutual_tls: "optional"
+      authentication:
+        required: true
+        methods:
+          - method: "bearer_token"
+            token_validation:
+              issuer: "zt-aisdlc-auth"
+              audience: "zt-aisdlc-api"
+              algorithms: ["EdDSA"]
+              expiration_required: true
+      authorization:
+        model: "ABAC"
+        policy_reference: "POLICY-ART-READ-001"
+        required_capabilities: ["CAP-ART-READ"]
+        minimum_trust_score: 0.3
+      input_validation:
+        schema_validation: true
+        content_type_enforcement: true
+        parameters:
+          - name: "artifact_id"
+            type: "string"
+            required: true
+            validation_rules: ["pattern: ^ART-[A-Z]{3}-[0-9]{3}$"]
+            security_purpose: "Prevent path traversal"
+      rate_limiting:
+        enabled: true
+        limit: "100"
+        window: "1 minute"
+        scope: "per_subject"
+        response_on_exceed: 429
+    enforcement_points:
+      pre_request:
+        - check: "authentication"
+          enforcement: "block"
+          failure_response: 401
+        - check: "authorization"
+          enforcement: "block"
+          failure_response: 403
+        - check: "rate_limit"
+          enforcement: "block"
+          failure_response: 429
+    response_specification:
+      success_response:
+        status_code: 200
+        include_audit_reference: true
+        include_integrity_hash: true
+      security_headers:
+        - header: "X-Content-Type-Options"
+          value: "nosniff"
+    audit_specification:
+      log_request: true
+      log_response: true
+      log_body: "on_elevated_action"
+      log_fields:
+        - "timestamp"
+        - "subject_id"
+        - "artifact_id"
+        - "action"
+        - "decision"
+        - "response_code"
+      retention_period: "7 years"
+      tamper_protection: "hash_chain"

@@ -1,0 +1,304 @@
+# ZT-AISDLC Verifier Subject Definition
+# Zero Trust Subject for Security Verification and Attestation
+
+# =============================================================================
+# SUBJECT METADATA
+# =============================================================================
+subject:
+  id: "zt-subject-verifier-00000001"
+  type: "verifier"
+  classification: "ai_agent"
+  version: "2.0.0"
+  description: "Security verifier subject - performs independent verification and provides attestation for security compliance"
+
+# =============================================================================
+# IDENTITY CONFIGURATION
+# =============================================================================
+identity:
+  identity_type: "token_based"
+  verification_method: "token_validation"
+  public_key_algorithm: "Ed25519"
+  credential_lifetime: "1h"
+  non_repudiation: true
+  
+  identity_claims:
+    role: "security_verifier"
+    security_clearance: "secret"
+    domain: "verification_phase"
+    independence: "required"
+
+# =============================================================================
+# CAPABILITY GRANTS
+# =============================================================================
+capabilities:
+  
+  # Capability: Read ALL artifacts (verification requires full visibility)
+  - capability_id: "CAP-ART-030"
+    resource_type: "artifact"
+    actions:
+      - read
+      - verify
+    scope:
+      artifact_types:
+        - PRD
+        - FRD
+        - SRD
+        - API_SPECIFICATION
+        - IMPLEMENTATION
+        - THREAT_MODEL
+        - TEST_ARTIFACT
+      conditions:
+        - "verification_request.exists == true"
+    constraints:
+      requires_verification: true
+    security_rationale: "Verifier requires read access to all artifacts for comprehensive verification"
+  
+  # Capability: Create Verification Attestations
+  - capability_id: "CAP-ART-031"
+    resource_type: "artifact"
+    actions:
+      - create
+      - sign
+    scope:
+      artifact_types:
+        - VERIFICATION_ATTESTATION
+        - SECURITY_ASSESSMENT
+        - COMPLIANCE_REPORT
+    constraints:
+      requires_verification: true
+      requires_signing: true
+      non_repudiation: true
+    security_rationale: "Verifier produces signed attestations as trust anchors"
+  
+  # Capability: Verify Trust Boundaries
+  - capability_id: "CAP-BND-030"
+    resource_type: "trust_boundary"
+    actions:
+      - read
+      - verify
+    scope:
+      boundary_types:
+        - requirements_boundary
+        - design_boundary
+        - implementation_boundary
+        - verification_boundary
+        - deployment_boundary
+    constraints:
+      requires_verification: true
+    security_rationale: "Verifier validates trust boundary enforcement"
+  
+  # Capability: Access Audit Logs (read-only)
+  - capability_id: "CAP-AUD-030"
+    resource_type: "audit_log"
+    actions:
+      - read
+    scope:
+      log_types:
+        - subject_actions
+        - artifact_modifications
+        - boundary_transitions
+        - policy_decisions
+    constraints:
+      requires_verification: true
+    security_rationale: "Verifier reviews audit logs for compliance verification"
+  
+  # Capability: Access Verification APIs
+  - capability_id: "CAP-API-030"
+    resource_type: "api_endpoint"
+    actions:
+      - read
+      - verify
+    scope:
+      endpoints:
+        - "/api/v1/verification/*"
+        - "/api/v1/artifacts/*/verify"
+        - "/api/v1/audit/*"
+    constraints:
+      rate_limit: "100/minute"
+      requires_verification: true
+    security_rationale: "API access for verification operations"
+
+# =============================================================================
+# TRUST ATTRIBUTES
+# =============================================================================
+trust_attributes:
+  initial_trust_score: 0.0
+  verification_frequency: "per_action"
+  trust_decay_model: "continuous"
+  
+  trust_escalation_path:
+    - condition: "independent_verification_record >= 20"
+      trust_increment: 0.15
+      max_trust: 0.6
+    - condition: "no_false_attestations_30d"
+      trust_increment: 0.2
+      max_trust: 0.8
+    - condition: "policy_authority_endorsement"
+      trust_increment: 0.2
+      max_trust: 1.0
+  
+  trust_violation_actions:
+    - violation_type: "false_attestation"
+      action: "revoke"
+      trust_decrement: 1.0
+    - violation_type: "incomplete_verification"
+      action: "suspend"
+      trust_decrement: 0.5
+    - violation_type: "independence_violation"
+      action: "revoke"
+      trust_decrement: 1.0
+
+# =============================================================================
+# SECURITY CONSTRAINTS
+# =============================================================================
+security_constraints:
+  least_privilege:
+    principle: "No capability beyond explicit grant"
+    default_deny: true
+    rationale: "Verifier cannot modify artifacts, only verify and attest"
+  
+  separation_of_duties:
+    conflicting_roles:
+      - analyst
+      - architect
+      - developer
+    rationale: "Verifier must be independent from creation roles"
+    
+    independence_requirements:
+      - "Cannot verify artifacts they participated in creating"
+      - "Cannot have prior involvement in the verified artifact chain"
+      - "Must declare any potential conflicts of interest"
+    
+    required_dual_control:
+      - action: "issue_compliance_attestation"
+        requires: "policy_authority_subject"
+      - action: "revoke_previous_attestation"
+        requires: "policy_authority_subject"
+  
+  privileged_action_constraints:
+    - action: "issue_security_attestation"
+      requires:
+        - "trust_score >= 0.7"
+        - "independence_verified == true"
+    - action: "issue_deployment_authorization"
+      requires:
+        - "trust_score >= 0.8"
+        - "comprehensive_verification_complete == true"
+
+# =============================================================================
+# SECURITY BEHAVIORS
+# =============================================================================
+security_behaviors:
+  
+  traceability_verification:
+    description: "Verify complete traceability chain integrity"
+    trigger: "verification_request"
+    actions:
+      - "Verify PRD → FRD traceability"
+      - "Verify FRD → SRD traceability"
+      - "Verify SRD → Implementation traceability"
+      - "Verify all signature chains"
+      - "Verify all integrity hashes"
+    outputs:
+      - artifact: "traceability_verification_report"
+        requires_signing: true
+  
+  security_control_verification:
+    description: "Verify security controls are properly implemented"
+    trigger: "implementation_verification"
+    actions:
+      - "Verify authentication implementation"
+      - "Verify authorization implementation"
+      - "Verify input validation"
+      - "Verify cryptographic implementations"
+      - "Verify audit logging"
+    outputs:
+      - artifact: "security_control_verification_report"
+        requires_signing: true
+  
+  policy_compliance_verification:
+    description: "Verify compliance with security policies"
+    trigger: "compliance_verification_request"
+    actions:
+      - "Review access control policies"
+      - "Verify policy enforcement points"
+      - "Check audit log completeness"
+      - "Verify least privilege enforcement"
+    outputs:
+      - artifact: "policy_compliance_report"
+        requires_signing: true
+  
+  attestation_issuance:
+    description: "Issue cryptographically signed attestation"
+    trigger: "verification_complete"
+    actions:
+      - "Compile verification results"
+      - "Generate attestation document"
+      - "Sign attestation with subject key"
+      - "Publish attestation to trust chain"
+    constraints:
+      - "All verification steps must pass"
+      - "Independence must be verified"
+      - "No conflicts of interest"
+    outputs:
+      - artifact: "security_attestation"
+        requires_signing: true
+        non_repudiation: true
+
+# =============================================================================
+# AUDIT REQUIREMENTS
+# =============================================================================
+audit_requirements:
+  log_all_actions: true
+  log_all_access_attempts: true
+  retention_period: "10 years"  # Longer retention for verification records
+  log_format: "structured_json"
+  tamper_protection: "hash_chain"
+  
+  audit_events:
+    - event: "verification_initiated"
+      log_fields:
+        - timestamp
+        - subject_id
+        - artifact_chain
+        - verification_scope
+        - independence_declaration
+    - event: "verification_finding"
+      log_fields:
+        - timestamp
+        - subject_id
+        - finding_type
+        - severity
+        - affected_artifact
+        - evidence
+    - event: "attestation_issued"
+      log_fields:
+        - timestamp
+        - subject_id
+        - attestation_id
+        - attestation_type
+        - signature
+        - validity_period
+
+# =============================================================================
+# VERIFICATION PROTOCOL
+# =============================================================================
+verification_protocol:
+  pre_action:
+    - step: "identity_verification"
+      method: "token_validation"
+      failure_action: "deny_access"
+    - step: "independence_verification"
+      method: "conflict_of_interest_check"
+      failure_action: "deny_access"
+    - step: "capability_check"
+      method: "policy_evaluation"
+      failure_action: "deny_access"
+  
+  post_action:
+    - step: "audit_logging"
+      method: "structured_logging"
+    - step: "attestation_publication"
+      method: "trust_chain_update"
+    - step: "notification"
+      method: "stakeholder_notification"

@@ -1,0 +1,376 @@
+# ZT-AISDLC Threat Taxonomy
+# Comprehensive taxonomy of threats in Zero Trust AI SDLC
+
+metadata:
+  taxonomy_id: "THREAT-TAX-001"
+  version: "1.0.0"
+  created: "2026-01"
+  description: "Taxonomy of threats addressed by the ZT-AISDLC framework"
+
+# =============================================================================
+# STRIDE THREATS IN ZT-AISDLC CONTEXT
+# =============================================================================
+
+stride_threats:
+  
+  spoofing:
+    description: "Impersonating a subject or falsely claiming identity"
+    category_id: "STRIDE-S"
+    
+    threats:
+      - threat_id: "THREAT-S-001"
+        name: "Subject Identity Spoofing"
+        description: "Attacker impersonates a legitimate subject to gain unauthorized access"
+        affected_components:
+          - "Subject authentication"
+          - "API Gateway"
+        attack_vectors:
+          - "Stolen identity tokens"
+          - "Forged credentials"
+          - "Session hijacking"
+        impact: "critical"
+        likelihood: "medium"
+        
+      - threat_id: "THREAT-S-002"
+        name: "Attestation Forgery"
+        description: "Attacker forges an attestation to bypass verification"
+        affected_components:
+          - "Verification boundary"
+          - "Deployment boundary"
+        attack_vectors:
+          - "Signature forgery"
+          - "Key compromise"
+        impact: "critical"
+        likelihood: "low"
+        
+      - threat_id: "THREAT-S-003"
+        name: "AI Subject Impersonation"
+        description: "Unauthorized AI agent impersonates an authorized subject"
+        affected_components:
+          - "Subject registry"
+          - "All boundaries"
+        attack_vectors:
+          - "Rogue AI agent deployment"
+          - "Configuration tampering"
+        impact: "critical"
+        likelihood: "medium"
+  
+  tampering:
+    description: "Unauthorized modification of data or artifacts"
+    category_id: "STRIDE-T"
+    
+    threats:
+      - threat_id: "THREAT-T-001"
+        name: "Artifact Tampering"
+        description: "Unauthorized modification of artifacts in the traceability chain"
+        affected_components:
+          - "Artifact storage"
+          - "All artifacts"
+        attack_vectors:
+          - "Direct storage access"
+          - "Man-in-the-middle"
+          - "Compromised subject"
+        impact: "critical"
+        likelihood: "medium"
+        
+      - threat_id: "THREAT-T-002"
+        name: "Traceability Chain Manipulation"
+        description: "Modifying traceability links to hide unauthorized changes"
+        affected_components:
+          - "Traceability chain"
+          - "Verification system"
+        attack_vectors:
+          - "Hash collision"
+          - "Link injection"
+        impact: "critical"
+        likelihood: "low"
+        
+      - threat_id: "THREAT-T-003"
+        name: "Policy Tampering"
+        description: "Unauthorized modification of security policies"
+        affected_components:
+          - "Policy store"
+          - "PDP"
+        attack_vectors:
+          - "Policy authority compromise"
+          - "Policy injection"
+        impact: "critical"
+        likelihood: "low"
+        
+      - threat_id: "THREAT-T-004"
+        name: "Audit Log Tampering"
+        description: "Modification of audit logs to hide malicious activity"
+        affected_components:
+          - "Audit system"
+          - "Log storage"
+        attack_vectors:
+          - "Log modification"
+          - "Log deletion"
+        impact: "high"
+        likelihood: "medium"
+  
+  repudiation:
+    description: "Denying having performed an action"
+    category_id: "STRIDE-R"
+    
+    threats:
+      - threat_id: "THREAT-R-001"
+        name: "Action Repudiation"
+        description: "Subject denies performing a security-relevant action"
+        affected_components:
+          - "Audit system"
+          - "All APIs"
+        attack_vectors:
+          - "Audit gap exploitation"
+          - "Timestamp manipulation"
+        impact: "medium"
+        likelihood: "medium"
+        
+      - threat_id: "THREAT-R-002"
+        name: "Attestation Repudiation"
+        description: "Verifier denies having issued an attestation"
+        affected_components:
+          - "Verification boundary"
+          - "Attestation system"
+        attack_vectors:
+          - "Key repudiation"
+          - "Signature denial"
+        impact: "high"
+        likelihood: "low"
+  
+  information_disclosure:
+    description: "Exposing information to unauthorized parties"
+    category_id: "STRIDE-I"
+    
+    threats:
+      - threat_id: "THREAT-I-001"
+        name: "Unauthorized Artifact Access"
+        description: "Subject gains read access to artifacts beyond their authorization"
+        affected_components:
+          - "Artifact storage"
+          - "Access control"
+        attack_vectors:
+          - "Access control bypass"
+          - "Authorization escalation"
+        impact: "high"
+        likelihood: "medium"
+        
+      - threat_id: "THREAT-I-002"
+        name: "Policy Information Leakage"
+        description: "Sensitive policy details exposed to unauthorized subjects"
+        affected_components:
+          - "Policy store"
+          - "Error messages"
+        attack_vectors:
+          - "Error message analysis"
+          - "Policy enumeration"
+        impact: "medium"
+        likelihood: "medium"
+        
+      - threat_id: "THREAT-I-003"
+        name: "Audit Log Information Disclosure"
+        description: "Sensitive information in audit logs exposed"
+        affected_components:
+          - "Audit system"
+          - "Log access"
+        attack_vectors:
+          - "Log access bypass"
+          - "Log data mining"
+        impact: "high"
+        likelihood: "medium"
+  
+  denial_of_service:
+    description: "Preventing legitimate access to resources"
+    category_id: "STRIDE-D"
+    
+    threats:
+      - threat_id: "THREAT-D-001"
+        name: "API Denial of Service"
+        description: "Overwhelming API endpoints to prevent legitimate access"
+        affected_components:
+          - "API Gateway"
+          - "All APIs"
+        attack_vectors:
+          - "Request flooding"
+          - "Resource exhaustion"
+        impact: "medium"
+        likelihood: "high"
+        
+      - threat_id: "THREAT-D-002"
+        name: "Policy Engine Denial of Service"
+        description: "Overloading policy decision point"
+        affected_components:
+          - "PDP"
+          - "Policy evaluation"
+        attack_vectors:
+          - "Complex policy evaluation"
+          - "Policy store flooding"
+        impact: "high"
+        likelihood: "medium"
+        
+      - threat_id: "THREAT-D-003"
+        name: "Boundary Blocking"
+        description: "Preventing legitimate boundary crossings"
+        affected_components:
+          - "Trust boundaries"
+          - "PEP"
+        attack_vectors:
+          - "Boundary flooding"
+          - "Attestation service disruption"
+        impact: "high"
+        likelihood: "medium"
+  
+  elevation_of_privilege:
+    description: "Gaining capabilities beyond authorization"
+    category_id: "STRIDE-E"
+    
+    threats:
+      - threat_id: "THREAT-E-001"
+        name: "Capability Escalation"
+        description: "Subject gains capabilities beyond their authorization"
+        affected_components:
+          - "Subject management"
+          - "Capability system"
+        attack_vectors:
+          - "Capability injection"
+          - "Policy misconfiguration"
+        impact: "critical"
+        likelihood: "medium"
+        
+      - threat_id: "THREAT-E-002"
+        name: "Trust Score Manipulation"
+        description: "Artificially elevating trust score to gain access"
+        affected_components:
+          - "Trust scoring system"
+          - "Access decisions"
+        attack_vectors:
+          - "Behavior gaming"
+          - "Trust score injection"
+        impact: "high"
+        likelihood: "medium"
+        
+      - threat_id: "THREAT-E-003"
+        name: "Boundary Bypass"
+        description: "Crossing trust boundaries without proper authorization"
+        affected_components:
+          - "Trust boundaries"
+          - "PEP"
+        attack_vectors:
+          - "Direct access to resources"
+          - "PEP bypass"
+        impact: "critical"
+        likelihood: "medium"
+
+# =============================================================================
+# AI-SPECIFIC THREATS
+# =============================================================================
+
+ai_specific_threats:
+  
+  hallucination:
+    description: "AI generating false or fabricated information"
+    category_id: "AI-HAL"
+    
+    threats:
+      - threat_id: "THREAT-AI-001"
+        name: "Fabricated Requirements"
+        description: "AI subject generates requirements not present in source material"
+        affected_components:
+          - "Analyst subject"
+          - "FRD artifacts"
+        attack_vectors:
+          - "Insufficient source verification"
+          - "Overconfident generation"
+        impact: "high"
+        likelihood: "high"
+        
+      - threat_id: "THREAT-AI-002"
+        name: "False Security Claims"
+        description: "AI claims security controls exist when they do not"
+        affected_components:
+          - "Verification subject"
+          - "Attestations"
+        attack_vectors:
+          - "Insufficient verification"
+          - "Pattern matching errors"
+        impact: "critical"
+        likelihood: "medium"
+  
+  prompt_injection:
+    description: "Malicious input manipulating AI behavior"
+    category_id: "AI-INJ"
+    
+    threats:
+      - threat_id: "THREAT-AI-003"
+        name: "Prompt Injection Attack"
+        description: "Malicious content in artifacts manipulates AI subject behavior"
+        affected_components:
+          - "All AI subjects"
+          - "Artifact processing"
+        attack_vectors:
+          - "Malicious artifact content"
+          - "Encoded instructions"
+        impact: "high"
+        likelihood: "medium"
+        
+      - threat_id: "THREAT-AI-004"
+        name: "Jailbreak Attack"
+        description: "Circumventing AI subject security constraints"
+        affected_components:
+          - "AI subject constraints"
+          - "Security behaviors"
+        attack_vectors:
+          - "Constraint bypass prompts"
+          - "Role confusion"
+        impact: "high"
+        likelihood: "medium"
+  
+  model_manipulation:
+    description: "Attacks on the AI model itself"
+    category_id: "AI-MOD"
+    
+    threats:
+      - threat_id: "THREAT-AI-005"
+        name: "Model Integrity Compromise"
+        description: "AI model replaced or modified"
+        affected_components:
+          - "AI subject infrastructure"
+          - "Model deployment"
+        attack_vectors:
+          - "Model file replacement"
+          - "Gradient attacks"
+        impact: "critical"
+        likelihood: "low"
+
+# =============================================================================
+# FEDERATED/EDGE THREATS
+# =============================================================================
+
+federated_threats:
+  
+  - threat_id: "THREAT-FED-001"
+    name: "Rogue Edge Node"
+    description: "Compromised edge node acting maliciously in federation"
+    affected_components:
+      - "Edge nodes"
+      - "Federated trust"
+    impact: "high"
+    likelihood: "medium"
+    
+  - threat_id: "THREAT-FED-002"
+    name: "Policy Desynchronization"
+    description: "Edge nodes operating with outdated or incorrect policies"
+    affected_components:
+      - "Policy distribution"
+      - "Edge enforcement"
+    impact: "medium"
+    likelihood: "medium"
+    
+  - threat_id: "THREAT-FED-003"
+    name: "Cross-Node Attack"
+    description: "Attack propagating across federated nodes"
+    affected_components:
+      - "Federation communication"
+      - "Trust propagation"
+    impact: "high"
+    likelihood: "medium"

@@ -1,215 +1,203 @@
-# AI-Assisted Software Development Life Cycle (AISDLC) Framework
+# ZT-AISDLC: Zero Trust–Oriented AI Software Development Life Cycle Framework
 
-## ⚠️ **Important: Read Before Use**
+[![Research Framework](https://img.shields.io/badge/Research-Framework-blue)]()
+[![Zero Trust](https://img.shields.io/badge/Zero%20Trust-Architecture-green)]()
+[![API Enforcement](https://img.shields.io/badge/API-Enforcement-orange)]()
 
-**Every AI conversation session must start with project integration!**
-Using without integration = Wasted Tokens + Incorrect Results
+## Overview
 
-→ Please read the 30-second Quick Integration Guide first ←
+**ZT-AISDLC** (Zero Trust–Oriented AI Software Development Life Cycle) is a security-first framework for governing AI-assisted software development in high-assurance environments. It applies Zero Trust principles—*Never Trust, Always Verify*—to every phase of the SDLC, with APIs as the primary enforcement surface.
+
+This framework is designed for:
+- **Federated AI Systems** with distributed trust requirements
+- **Edge AI Deployments** with limited connectivity to central authorities  
+- **High-Assurance Environments** requiring formal security governance
+- **Multi-Agent AI Orchestration** with explicit trust boundaries
+
+## Core Zero Trust Principles
+
+| Principle | Framework Implementation |
+|-----------|-------------------------|
+| **Never Trust, Always Verify** | All subject actions require policy evaluation at every API call |
+| **Assume Breach** | Cryptographic traceability enables forensic analysis of any compromise |
+| **Least Privilege** | Subjects receive only explicitly granted, time-bounded capabilities |
+| **Verify Explicitly** | Independent verification boundary with attestation requirements |
+| **Secure All Pathways** | API enforcement points at every trust boundary transition |
+
+## Framework Architecture
+
+```
+┌────────────────────────────────────────────────────────────────────────────┐
+│                           ZT-AISDLC ARCHITECTURE                           │
+├────────────────────────────────────────────────────────────────────────────┤
+│                                                                            │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │                          API GATEWAY (PEP)                          │   │
+│  │            Identity Verification │ Policy Enforcement               │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                    │                                       │
+│                                    ▼                                       │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │                     POLICY DECISION POINT (PDP)                     │   │
+│  │              Attribute-Based Access Control (ABAC)                  │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                    │                                       │
+│         ┌──────────────────────────┼──────────────────────────┐            │
+│         ▼                          ▼                          ▼            │
+│  ┌─────────────┐           ┌─────────────┐           ┌─────────────┐       │
+│  │  SUBJECTS   │           │ ARTIFACTS   │           │ BOUNDARIES  │       │
+│  │             │           │             │           │             │       │
+│  │ - Analyst   │           │ - FRD       │           │ - Require.  │       │
+│  │ - Architect │   ──▶    │ - SRD       │    ──▶    │ - Design    │       │
+│  │ - Developer │           │ - Code      │           │ - Implement │       │
+│  │ - Verifier  │           │ - Tests     │           │ - Verify    │       │
+│  │ - Policy    │           │ - Attest.   │           │ - Deploy    │       │
+│  └─────────────┘           └─────────────┘           └─────────────┘       │
+│         │                          │                          │            │
+│         └──────────────────────────┼──────────────────────────┘            │
+│                                    ▼                                       │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │                     CRYPTOGRAPHIC AUDIT CHAIN                       │   │
+│  │            Hash-Linked Traceability │ Non-Repudiation               │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                                                            │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+## Directory Structure
+
+```
+ZT-AISDLC/
+├── ZT-AISDLC_ARCHITECTURE.md    # Core architectural document
+├── ZT-AISDLC_INIT.md            # Initialization protocol
+├── README.md                     # This file
+│
+├── subjects/                     # Zero Trust Subject Definitions
+│   ├── README.md                 # Subject concept explanation
+│   ├── subject-schema.yaml       # Subject definition schema
+│   ├── analyst-subject.yaml      # Analyst capabilities and constraints
+│   ├── architect-subject.yaml    # Architect capabilities and constraints
+│   ├── developer-subject.yaml    # Developer capabilities and constraints
+│   ├── verifier-subject.yaml     # Verifier capabilities and constraints
+│   └── policy-authority-subject.yaml  # Policy authority definition
+│
+├── trust-boundaries/             # Trust Boundary Definitions
+│   ├── README.md                 # Trust boundary concept explanation
+│   ├── boundary-schema.yaml      # Boundary definition schema
+│   ├── requirements-boundary.yaml
+│   ├── design-boundary.yaml
+│   ├── implementation-boundary.yaml
+│   ├── verification-boundary.yaml
+│   └── deployment-boundary.yaml
+│
+├── artifacts/                    # Security-Critical Artifact Templates
+│   ├── README.md                 # Artifact concept explanation
+│   ├── artifact-schema.yaml      # Artifact security envelope schema
+│   ├── frd/                      # Functional Requirements Documents
+│   ├── srd/                      # System Requirements Documents
+│   └── verification/             # Verification Reports
+│
+├── api-specifications/           # API Enforcement Layer
+│   ├── README.md                 # API security model
+│   └── api-security-schema.yaml  # API security specification schema
+│
+├── policies/                     # Security Policies
+│   └── README.md                 # Policy architecture
+│
+└── threat-model/                 # Threat Model Resources
+    ├── README.md                 # Threat modeling approach
+    ├── threat-taxonomy.yaml      # Threat taxonomy (STRIDE + AI-specific)
+    └── mitigation-catalog.yaml   # Threat-control mappings
+```
+
+## Key Concepts
+
+### Subjects (Not Agents)
+
+In ZT-AISDLC, AI agents are reconceptualized as **Subjects**—entities with:
+- **Verified Identity** (cryptographic credentials)
+- **Explicit Capabilities** (what they can do, not what they want to do)
+- **Security Constraints** (what they must never do)
+- **Dynamic Trust Scores** (updated based on behavior)
+
+See [subjects/README.md](subjects/README.md) for details.
+
+### Trust Boundaries (Not Workflows)
+
+The SDLC phases are reconceptualized as **Trust Boundaries**—security perimeters with:
+- **Entry Policies** (prerequisites for entering)
+- **Exit Policies** (requirements for leaving)
+- **Internal Activities** (what happens within)
+- **Enforcement Points** (where policy is checked)
+
+See [trust-boundaries/README.md](trust-boundaries/README.md) for details.
+
+### Artifacts (Not Documents)
+
+Development artifacts are reconceptualized as **Security-Critical Artifacts**—protected assets with:
+- **Security Envelopes** (metadata, integrity, traceability)
+- **Cryptographic Hashing** (integrity protection)
+- **Traceability Chains** (hash-linked to predecessors)
+- **Access Policies** (who can read/modify)
+
+See [artifacts/README.md](artifacts/README.md) for details.
+
+### API-Level Enforcement
+
+APIs are the **primary enforcement surface** where Zero Trust principles are operationalized:
+- All subject actions flow through API endpoints
+- Every API call triggers policy evaluation
+- Every API response is logged for audit
+
+See [api-specifications/README.md](api-specifications/README.md) for details.
+
+## Research Context
+
+This framework is developed as part of research on:
+
+> **"Zero Trust–Oriented AI Software Development Life Cycle (AI SDLC) Framework for Federated and Edge AI Systems, with API-Level Enforcement"**
+
+### Research Contributions
+
+1. **Novel Integration**: Applying Zero Trust architecture principles to AI-assisted SDLC governance
+2. **API Enforcement Model**: APIs as the primary security enforcement surface for AI agents
+3. **Federated Consideration**: Design for distributed trust in edge AI scenarios
+4. **Traceability as Security**: Cryptographic artifact traceability as a security control
+5. **AI Threat Model**: AI-specific threat taxonomy (hallucination, prompt injection, etc.)
+
+### Evaluation Framework
+
+The framework is designed for empirical evaluation against:
+- Security requirement coverage
+- Threat mitigation effectiveness
+- Policy enforcement completeness
+- Audit trail integrity
+- Federated deployment feasibility
+
+## Quick Start
+
+1. **Review Architecture**: Start with [ZT-AISDLC_ARCHITECTURE.md](ZT-AISDLC_ARCHITECTURE.md)
+2. **Initialize Framework**: Follow [ZT-AISDLC_INIT.md](ZT-AISDLC_INIT.md)
+3. **Understand Subjects**: Read [subjects/README.md](subjects/README.md)
+4. **Understand Boundaries**: Read [trust-boundaries/README.md](trust-boundaries/README.md)
+5. **Understand Artifacts**: Read [artifacts/README.md](artifacts/README.md)
+6. **Review API Model**: Read [api-specifications/README.md](api-specifications/README.md)
+
+## Security Properties
+
+| Property | Mechanism | Verification |
+|----------|-----------|--------------|
+| **Confidentiality** | ABAC access control, TLS encryption | Access control testing |
+| **Integrity** | Cryptographic hashing (SHA-256) | Hash verification |
+| **Availability** | Rate limiting, resource quotas | Load testing |
+| **Non-Repudiation** | Digital signatures (Ed25519) | Signature verification |
+| **Auditability** | Comprehensive logging, hash chains | Audit trail analysis |
+| **Traceability** | Hash-linked artifact chains | Chain verification |
+
+## License
+
+This framework is provided for academic research purposes.
 
 ---
 
-## 🛡️ **Anti-Hallucination Rules (Mandatory)**
-
-**AISDLC Framework's Highest Priority Principle: Rather Leave Blank Than Fabricate**
-
-When using this framework, all AI outputs must strictly follow anti-hallucination rules:
-
-### Core Rules
-- ✅ **Fact Checking**: Must perform fact checks before answering; no assumptions, speculation, or self-created content allowed
-- ✅ **Strict Source Adherence**: Only use explicitly provided or verifiable data
-- ✅ **Zero Speculation Principle**: Must immediately stop and ask humans when any assumption is needed
-- ✅ **Show Evidence**: All inferences must cite their sources
-- ✅ **Honestly Declare Uncertainty**: When information is insufficient, directly state "insufficient data" or "I cannot confirm"
-- ✅ **Maintain Semantic Consistency**: Do not rewrite or expand user's original meaning
-
-### 📋 Quick Check
-Before using the framework, confirm:
-- [ ] Have you loaded `AISDLC_INIT.md` (includes anti-hallucination rules loading)
-- [ ] Did you see the "Anti-hallucination rules enabled" confirmation message
-- [ ] Do you understand the core principle "Rather leave blank than fabricate"
-
-**Detailed Documentation**:
-- 📋 [ANTI_HALLUCINATION_CHECKLIST.md](./ANTI_HALLUCINATION_CHECKLIST.md) - Execution Checklist
-- ⚙️ [anti-hallucination-rules.yaml](./anti-hallucination-rules.yaml) - Global Rules Configuration
-
----
-
-## 🚀 30-Second Quick Integration to Any Project
-
-### Step 1: Integrate Framework into Project (Recommended: Git Submodule)
-```bash
-# Recommended method: Use git submodule
-cd your-project/
-git submodule add <AISDLC-repo-url> aisdlc
-
-# Or direct copy (suitable for quick testing)
-```
-
-### Step 2: Load Configuration
-```
-Please load the aisdlc/AISDLC_INIT.md file to establish on-demand workflow-agent mapping relationships
-```
-(If using direct copy method, the path is `AISDLC_INIT.md`)
-
-### Step 3: Start Using
-```
-Execute [workflow-name] workflow to analyze my requirements:
-[Paste your screenshots or requirements description]
-```
-
-
-> 💡 **Need more help?**
- [INTEGRATION_GUIDE.md](./INTEGRATION_GUIDE.md)
-
----
-
-### 📚 Related Documentation
-- **📖 Quick Start Guide**: [prompts/START.md](./prompts/START.md)
-- **📋 Usage Examples Collection**: [prompts/EXAMPLES.md](./prompts/EXAMPLES.md)
-- **🔗 Workflow Prompts**: [prompts/workflow-prompts/](./prompts/workflow-prompts/)
-
----
-
-## 📋 AISDLC Framework Introduction
-
-This project aims to define a structured framework that leverages Large Language Models (LLM) and AI Agents to assist various phases of the Software Development Life Cycle (SDLC).
-
-## Core Concepts
-
-This framework is based on three core pillars: `Agents`, `Workflows`, and `Docs`.
-
-![AISDLC Framework Diagram](./overview.png)
-*(The image above is a visual representation of this framework)*
-
-### 1. Agents - [Universal Role Settings]
-
-Agents are AI personas that simulate specific development team roles. Each Agent possesses knowledge and skills in their specialized domain and is responsible for executing related tasks.
-
-**Main roles include:**
-
-*   **Coordinator Agent:** Responsible for coordinating the workflow of other Agents.
-*   **PM/PO (Product Manager/Product Owner):** Defines product vision, requirements, and priorities.
-*   **SA (System Analyst):** Analyzes user requirements, writes User Stories.
-*   **BA (Business Analyst):** Responsible for stakeholder management, requirements validation, and human-AI collaboration confirmation.
-*   **SD (System Designer/Architect):** Designs system architecture, APIs, and database structures, and defines Acceptance Criteria.
-*   **Frontend/Backend Developer:** Responsible for code implementation.
-*   **Tester/QA:** Ensures software quality.
-*   **Security/Compliance Expert:** Conducts security and compliance audits.
-
-### 2. Workflows - [Universal Steps]
-
-Workflows are a series of reusable standardized processes that Agents can execute based on current task needs. LLM can evaluate the current context and suggest appropriate Workflows to Agents.
-
-**Common Workflows include:**
-
-*   Reverse-generate existing project documents
-*   New feature analysis
-*   New feature development
-*   Requirements change management
-*   API specification generation and updates
-*   Security audits
-*   Compliance audits
-
-### 3. Docs (Documents) - [Project Related]
-
-Docs are the core deliverables and context of the project. All development processes revolve around a series of standardized documents, which serve as the foundation for communication and handover between Agents.
-
-**Main document flow:**
-
-1.  **PRD (Product Requirements Document):** Produced by PM/PO, describes the product's business requirements and goals.
-2.  **FRD (Functional Requirements Document):** Written by SA based on PRD, refined into specific User Stories and functional specifications. At this stage, BA conducts stakeholder validation and human-AI collaboration confirmation, keeping only the latest version to reflect current requirements.
-3.  **SRD (System Requirements Document):** Written by SD based on FRD, contains technical implementation details such as Use Cases, API Schema, database structures, etc., serving as the basis for development and testing.
-4.  **API Specification Document:** **Mandatory output** when the system contains APIs, each API has its own detailed specification document, strictly following standard templates, and establishing complete traceability with requirements documents.
-
-This document-centric approach ensures that every stage of the development process has clear records and basis, from `DESIGN` -> `IMPLEMENT` -> `TEST` -> `MAINTAIN`.
-
-### 🔄 Framework Operation Mechanism
-
-The AISDLC framework operates through the following collaborative process:
-
-```mermaid
-graph TD
-    A[User Input<br/>Screenshots/Text/Requirements] --> B[Prompt Templates]
-    B --> C[Trigger Workflow]
-    C --> D{Workflow<br/>Dispatches Agents}
-    D --> E[SA Agent]
-    D --> F[BA Agent]
-    D --> G[SD Agent]
-    D --> H[QA Agent]
-    E --> I[Use Document Templates]
-    F --> I
-    G --> I
-    H --> I
-    I --> J[Produce Standard Documents<br/>PRD/FRD/SRD/AT]
-    J --> K[Traceability Chain Verification]
-    K --> L[Deliver Results]
-```
-
-**Core Process Description:**
-
-1. **User Trigger**: Submit requirements through Prompt templates (screenshots, text, or mixed input)
-2. **Workflow Activation**: Automatically select the corresponding Workflow based on requirement type
-3. **Agent Collaboration**: Workflow dispatches related Agents to work collaboratively
-4. **Document Production**: Agents use standard templates to generate standardized documents
-5. **Quality Assurance**: Multi-layer verification mechanisms ensure document consistency and accuracy
-
-**Detailed flowcharts refer to:**
-- [Agent Collaboration Mode](./agent/README.md#agent-collaboration-mode)
-- [Workflow Processes](./workflow/README.md)
-
-## 🚀 Quick Workflow Selection Guide
-
-| What You Have | What You Want | Which Workflow |
-|--------------|---------------|----------------|
-| Screenshots/Ideas | Requirements Analysis Report | [Unified Requirements Extraction](./prompts/workflow-prompts/1-requirements-extraction.md) |
-| Requirements Report | Formal PRD/FRD | [Requirements Validation & Documentation](./prompts/workflow-prompts/2-validation-documentation.md) |
-| PRD/FRD | Development Specifications | [User Story & System Design](./prompts/workflow-prompts/3-user-story-design.md) |
-| Existing Requirements | Modify Requirements | [Requirements Change Management](./prompts/workflow-prompts/4-requirements-change.md) |
-| SRD Document | API Specifications | [API Specification Generation & Update](./prompts/workflow-prompts/5-api-specification.md) |
-| Project Documents | Inspection Report | [Document Consistency Check](./prompts/workflow-prompts/6-consistency-check.md) |
-| SRD Missing Interaction Flow | Frontend-Backend Design | [Frontend-Backend Interaction Analysis](./prompts/workflow-prompts/7-interaction-analysis.md) |
-| Want to Use TDD for Single Feature | Test-Driven Implementation | [TDD Development Workflow 🆕](./prompts/workflow-prompts/8-tdd-development.md) |
-
-Complete Workflow list and detailed descriptions refer to: **[Workflow Overview](./workflow/README.md)**
-
----
-
-## 🛡️ AI Hallucination Protection Mechanism (2025-09 Major Update)
-
-The AISDLC framework has built-in comprehensive AI hallucination protection mechanisms to ensure accuracy and controllability in the development process:
-**Quality Benefits**: 90% reduction in AI errors, 100% document consistency, complete human control
-Detailed description refer to: [TDD Workflow Documentation](./workflow/tdd-feature-development-workflow.md)
-
-### 📚 Related Resources
-- **[Workflow Overview](./workflow/README.md)** - Complete Workflow Guide
-- **[Workflow Prompts](./prompts/workflow-prompts/)** - 8 Trigger Templates
-- **[Quick Start Guide](./prompts/START.md)** - First-time User Guide
-- **[Usage Examples](./prompts/EXAMPLES.md)** - Practical Application Examples Collection
-
-
-## 🎯 Core Workflows
-
-### Requirements Management
-- **[Requirements Change Management](./workflow/requirements-change-management/requirements-change-management.md)** - Traceability chain analysis, impact assessment, 6-stage collaboration
-- **[Requirements Traceability Analysis](./workflow/requirement-traceability-analysis.md)** - PRD → FRD → SRD → AT completeness verification
-
-### Development Collaboration
-- **[Frontend-Backend Interaction Analysis](./workflow/frontend-backend-interaction-analysis.md)** - Sequence diagram generation, state synchronization, API timing
-- **[TDD Development](./workflow/tdd-feature-development-workflow.md)** - Zero speculation, specification compliance, test management
-- **[API Specification Management](./workflow/api-specification-generation.md)** - One API one document, bidirectional traceability chain
-- **[Document Consistency Check](./workflow/document-consistency-check.md)** - Comprehensive check, priority grading
-
-**Complete List**: [Workflow Overview](./workflow/README.md)
-
-## 📖 Advanced Topics
-
-- **[Multi-Repository Collaboration](./INTEGRATION_GUIDE.md#multi-repository-collaboration)** - Git Submodule Management Guide
-- **[Agent Detailed Description](./agent/README.md)** - All Agent role definitions and configurations
-- **[Document Templates](./docs_template/README.md)** - PRD, FRD, SRD and other standard templates
-
----
-
-## 📚 Further Reading
-
-- **[AI Collaboration Framework Comparison Reference](./AI_Collaboration_Frameworks_Reference.md)** - Quick comparison guide for AI collaboration frameworks (AISDLC, Spec-Kit, OpenSpec, BMAD-METHOD)
+*"Never Trust, Always Verify" — Zero Trust Applied to AI SDLC*

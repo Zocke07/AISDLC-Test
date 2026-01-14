@@ -1,0 +1,310 @@
+# ZT-AISDLC Mitigation Catalog
+# Mapping of threats to mitigation controls
+
+metadata:
+  catalog_id: "MIT-CAT-001"
+  version: "1.0.0"
+  created: "2026-01"
+  description: "Catalog of mitigations for threats in ZT-AISDLC framework"
+
+# =============================================================================
+# MITIGATION CONTROLS
+# =============================================================================
+
+mitigation_controls:
+  
+  # ---------------------------------------------------------------------------
+  # IDENTITY AND AUTHENTICATION CONTROLS
+  # ---------------------------------------------------------------------------
+  
+  - control_id: "MIT-AUTH-001"
+    name: "Subject Identity Verification"
+    description: "Cryptographic verification of subject identity at every interaction"
+    mitigates:
+      - "THREAT-S-001"  # Subject Identity Spoofing
+      - "THREAT-S-003"  # AI Subject Impersonation
+    implementation:
+      - "Token-based authentication with Ed25519 signatures"
+      - "Identity verification at every API call"
+      - "Token expiration and refresh mechanisms"
+    verification_method: "Automated testing of authentication flows"
+    
+  - control_id: "MIT-AUTH-002"
+    name: "Multi-Factor Authentication for Critical Actions"
+    description: "Require additional authentication factors for elevated actions"
+    mitigates:
+      - "THREAT-S-001"  # Subject Identity Spoofing
+      - "THREAT-E-001"  # Capability Escalation
+    implementation:
+      - "MFA required for policy modifications"
+      - "MFA required for deployment authorization"
+    verification_method: "Manual testing of MFA flows"
+  
+  # ---------------------------------------------------------------------------
+  # INTEGRITY CONTROLS
+  # ---------------------------------------------------------------------------
+  
+  - control_id: "MIT-INT-001"
+    name: "Artifact Integrity Hashing"
+    description: "Cryptographic hashing of all artifacts with verification"
+    mitigates:
+      - "THREAT-T-001"  # Artifact Tampering
+      - "THREAT-T-002"  # Traceability Chain Manipulation
+    implementation:
+      - "SHA-256 hashing of artifact content"
+      - "Hash verification on every access"
+      - "Hash included in traceability chain"
+    verification_method: "Integrity verification testing"
+    
+  - control_id: "MIT-INT-002"
+    name: "Cryptographic Signatures"
+    description: "Digital signatures on artifacts and attestations"
+    mitigates:
+      - "THREAT-S-002"  # Attestation Forgery
+      - "THREAT-T-001"  # Artifact Tampering
+      - "THREAT-R-002"  # Attestation Repudiation
+    implementation:
+      - "Ed25519 signatures on all artifacts"
+      - "Signature chain for approval workflows"
+      - "Non-repudiable attestations"
+    verification_method: "Signature verification testing"
+    
+  - control_id: "MIT-INT-003"
+    name: "Traceability Chain Verification"
+    description: "Continuous verification of traceability chain integrity"
+    mitigates:
+      - "THREAT-T-002"  # Traceability Chain Manipulation
+    implementation:
+      - "Parent hash verification on chain traversal"
+      - "Periodic chain integrity audits"
+    verification_method: "Chain verification testing"
+  
+  # ---------------------------------------------------------------------------
+  # ACCESS CONTROL
+  # ---------------------------------------------------------------------------
+  
+  - control_id: "MIT-AC-001"
+    name: "Attribute-Based Access Control (ABAC)"
+    description: "Fine-grained access control based on subject and resource attributes"
+    mitigates:
+      - "THREAT-I-001"  # Unauthorized Artifact Access
+      - "THREAT-E-001"  # Capability Escalation
+    implementation:
+      - "ABAC policy evaluation for all access requests"
+      - "Subject attributes, resource attributes, context"
+      - "Policy enforcement points at all APIs"
+    verification_method: "Access control testing"
+    
+  - control_id: "MIT-AC-002"
+    name: "Least Privilege Enforcement"
+    description: "Subjects only have explicitly granted capabilities"
+    mitigates:
+      - "THREAT-E-001"  # Capability Escalation
+      - "THREAT-I-001"  # Unauthorized Artifact Access
+    implementation:
+      - "Default deny policy"
+      - "Explicit capability grants"
+      - "Time-bounded capabilities"
+    verification_method: "Capability boundary testing"
+    
+  - control_id: "MIT-AC-003"
+    name: "Trust Boundary Enforcement"
+    description: "Policy enforcement at all trust boundary crossings"
+    mitigates:
+      - "THREAT-E-003"  # Boundary Bypass
+      - "THREAT-E-001"  # Capability Escalation
+    implementation:
+      - "PEP at every boundary"
+      - "No direct access to resources"
+      - "Boundary crossing logging"
+    verification_method: "Boundary enforcement testing"
+  
+  # ---------------------------------------------------------------------------
+  # AUDIT AND NON-REPUDIATION
+  # ---------------------------------------------------------------------------
+  
+  - control_id: "MIT-AUD-001"
+    name: "Comprehensive Audit Logging"
+    description: "Log all security-relevant events with full context"
+    mitigates:
+      - "THREAT-R-001"  # Action Repudiation
+      - "THREAT-I-001"  # Unauthorized Artifact Access (detection)
+    implementation:
+      - "Log all API calls"
+      - "Log all access decisions"
+      - "Include full context in logs"
+    verification_method: "Audit log completeness testing"
+    
+  - control_id: "MIT-AUD-002"
+    name: "Tamper-Evident Audit Logs"
+    description: "Protect audit logs from tampering"
+    mitigates:
+      - "THREAT-T-004"  # Audit Log Tampering
+    implementation:
+      - "Hash chain for log integrity"
+      - "Append-only log storage"
+      - "Periodic log verification"
+    verification_method: "Log integrity testing"
+    
+  - control_id: "MIT-AUD-003"
+    name: "Non-Repudiable Signatures"
+    description: "Cryptographic signatures for non-repudiation"
+    mitigates:
+      - "THREAT-R-002"  # Attestation Repudiation
+      - "THREAT-R-001"  # Action Repudiation
+    implementation:
+      - "Ed25519 signatures on attestations"
+      - "Signature logs with timestamps"
+      - "Key management with accountability"
+    verification_method: "Non-repudiation testing"
+  
+  # ---------------------------------------------------------------------------
+  # AVAILABILITY CONTROLS
+  # ---------------------------------------------------------------------------
+  
+  - control_id: "MIT-AVL-001"
+    name: "Rate Limiting"
+    description: "Limit request rates to prevent denial of service"
+    mitigates:
+      - "THREAT-D-001"  # API Denial of Service
+    implementation:
+      - "Per-subject rate limiting"
+      - "Configurable limits per API"
+      - "Graceful degradation"
+    verification_method: "Load testing"
+    
+  - control_id: "MIT-AVL-002"
+    name: "Resource Quotas"
+    description: "Limit resource consumption per subject"
+    mitigates:
+      - "THREAT-D-002"  # Policy Engine Denial of Service
+      - "THREAT-D-003"  # Boundary Blocking
+    implementation:
+      - "CPU/memory quotas"
+      - "Request size limits"
+      - "Concurrent connection limits"
+    verification_method: "Resource exhaustion testing"
+  
+  # ---------------------------------------------------------------------------
+  # AI-SPECIFIC CONTROLS
+  # ---------------------------------------------------------------------------
+  
+  - control_id: "MIT-AI-001"
+    name: "Source Verification Protocol"
+    description: "Require explicit source verification for all AI outputs"
+    mitigates:
+      - "THREAT-AI-001"  # Fabricated Requirements
+      - "THREAT-AI-002"  # False Security Claims
+    implementation:
+      - "Source citation requirement"
+      - "Explicit uncertainty marking"
+      - "Human verification checkpoints"
+    verification_method: "Output verification testing"
+    
+  - control_id: "MIT-AI-002"
+    name: "Input Sanitization"
+    description: "Sanitize inputs to AI subjects to prevent prompt injection"
+    mitigates:
+      - "THREAT-AI-003"  # Prompt Injection Attack
+    implementation:
+      - "Input validation"
+      - "Content sanitization"
+      - "Injection pattern detection"
+    verification_method: "Prompt injection testing"
+    
+  - control_id: "MIT-AI-003"
+    name: "AI Behavior Constraints"
+    description: "Explicit constraints on AI subject behaviors"
+    mitigates:
+      - "THREAT-AI-004"  # Jailbreak Attack
+      - "THREAT-AI-001"  # Fabricated Requirements
+    implementation:
+      - "Capability-bound behaviors"
+      - "Output format constraints"
+      - "Prohibited action lists"
+    verification_method: "Constraint bypass testing"
+    
+  - control_id: "MIT-AI-004"
+    name: "Multi-Subject Consensus"
+    description: "Require multiple subjects to agree on critical outputs"
+    mitigates:
+      - "THREAT-AI-001"  # Fabricated Requirements
+      - "THREAT-AI-002"  # False Security Claims
+    implementation:
+      - "Dual control for critical actions"
+      - "Independent verification"
+      - "Consensus algorithms"
+    verification_method: "Consensus testing"
+  
+  # ---------------------------------------------------------------------------
+  # FEDERATED CONTROLS
+  # ---------------------------------------------------------------------------
+  
+  - control_id: "MIT-FED-001"
+    name: "Mutual Node Authentication"
+    description: "Mutual TLS between federated nodes"
+    mitigates:
+      - "THREAT-FED-001"  # Rogue Edge Node
+    implementation:
+      - "Mutual TLS with certificate pinning"
+      - "Node identity verification"
+      - "Certificate revocation checking"
+    verification_method: "Federation authentication testing"
+    
+  - control_id: "MIT-FED-002"
+    name: "Policy Synchronization"
+    description: "Secure policy synchronization across federation"
+    mitigates:
+      - "THREAT-FED-002"  # Policy Desynchronization
+    implementation:
+      - "Signed policy updates"
+      - "Version verification"
+      - "Synchronization logging"
+    verification_method: "Synchronization testing"
+    
+  - control_id: "MIT-FED-003"
+    name: "Cross-Node Isolation"
+    description: "Limit blast radius of compromised nodes"
+    mitigates:
+      - "THREAT-FED-003"  # Cross-Node Attack
+    implementation:
+      - "Node capability limits"
+      - "Cross-node access controls"
+      - "Anomaly detection"
+    verification_method: "Isolation testing"
+
+# =============================================================================
+# THREAT-CONTROL MATRIX
+# =============================================================================
+
+threat_control_matrix:
+  
+  - threat_id: "THREAT-S-001"
+    controls:
+      - "MIT-AUTH-001"
+      - "MIT-AUTH-002"
+    residual_risk: "low"
+    
+  - threat_id: "THREAT-S-002"
+    controls:
+      - "MIT-INT-002"
+    residual_risk: "low"
+    
+  - threat_id: "THREAT-T-001"
+    controls:
+      - "MIT-INT-001"
+      - "MIT-INT-002"
+    residual_risk: "low"
+    
+  - threat_id: "THREAT-T-002"
+    controls:
+      - "MIT-INT-001"
+      - "MIT-INT-003"
+    residual_risk: "low"
+    
+  - threat_id: "THREAT-AI-001"
+    controls:
+      - "MIT-AI-001"
+      - "MIT-AI-003"
+      - "MIT-AI-004"
+    residual_risk: "medium"

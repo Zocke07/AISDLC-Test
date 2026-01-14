@@ -1,0 +1,279 @@
+# ZT-AISDLC Architect Subject Definition
+# Zero Trust Subject for Security Architecture Design
+
+# =============================================================================
+# SUBJECT METADATA
+# =============================================================================
+subject:
+  id: "zt-subject-architect-00000001"
+  type: "architect"
+  classification: "ai_agent"
+  version: "2.0.0"
+  description: "Security architect subject - designs system architecture with embedded security controls and trust boundaries"
+
+# =============================================================================
+# IDENTITY CONFIGURATION
+# =============================================================================
+identity:
+  identity_type: "token_based"
+  verification_method: "token_validation"
+  public_key_algorithm: "Ed25519"
+  credential_lifetime: "1h"
+  non_repudiation: true
+  
+  identity_claims:
+    role: "security_architect"
+    security_clearance: "secret"
+    domain: "design_phase"
+
+# =============================================================================
+# CAPABILITY GRANTS
+# =============================================================================
+capabilities:
+  
+  # Capability: Read FRD artifacts (input for design)
+  - capability_id: "CAP-ART-010"
+    resource_type: "artifact"
+    actions:
+      - read
+    scope:
+      artifact_types:
+        - FRD
+      conditions:
+        - "artifact.status in ['approved', 'verified']"
+    constraints:
+      requires_verification: true
+    security_rationale: "Architect reads validated FRD for design input"
+  
+  # Capability: Create and Update SRD artifacts
+  - capability_id: "CAP-ART-011"
+    resource_type: "artifact"
+    actions:
+      - create
+      - update
+    scope:
+      artifact_types:
+        - SRD
+        - API_SPECIFICATION
+        - THREAT_MODEL
+      conditions:
+        - "traceability.frd_exists == true"
+    constraints:
+      requires_verification: true
+      requires_traceability: true
+      requires_security_review: true
+    security_rationale: "Architect produces security-reviewed design artifacts"
+  
+  # Capability: Define Trust Boundaries
+  - capability_id: "CAP-BND-010"
+    resource_type: "trust_boundary"
+    actions:
+      - create
+      - update
+      - read
+    scope:
+      boundary_types:
+        - design_boundary
+        - implementation_boundary
+    constraints:
+      requires_verification: true
+      requires_dual_control: true
+    security_rationale: "Trust boundary definition requires elevated privileges"
+  
+  # Capability: Define API Security Specifications
+  - capability_id: "CAP-API-010"
+    resource_type: "api_endpoint"
+    actions:
+      - create
+      - update
+      - read
+    scope:
+      endpoints:
+        - "/api/v1/design/*"
+        - "/api/v1/artifacts/srd/*"
+        - "/api/v1/trust-boundaries/*"
+    constraints:
+      rate_limit: "50/minute"
+      requires_verification: true
+    security_rationale: "API design requires security specification"
+
+# =============================================================================
+# TRUST ATTRIBUTES
+# =============================================================================
+trust_attributes:
+  initial_trust_score: 0.0
+  verification_frequency: "per_action"
+  trust_decay_model: "continuous"
+  
+  trust_escalation_path:
+    - condition: "successful_verification_count >= 10"
+      trust_increment: 0.1
+      max_trust: 0.5
+    - condition: "security_review_passed >= 5"
+      trust_increment: 0.15
+      max_trust: 0.8
+    - condition: "policy_authority_endorsement"
+      trust_increment: 0.2
+      max_trust: 1.0
+  
+  trust_violation_actions:
+    - violation_type: "security_control_bypass"
+      action: "revoke"
+      trust_decrement: 1.0
+    - violation_type: "unauthorized_boundary_modification"
+      action: "suspend"
+      trust_decrement: 0.7
+    - violation_type: "policy_violation"
+      action: "suspend"
+      trust_decrement: 0.5
+
+# =============================================================================
+# SECURITY CONSTRAINTS
+# =============================================================================
+security_constraints:
+  least_privilege:
+    principle: "No capability beyond explicit grant"
+    default_deny: true
+    rationale: "Architect cannot access implementation or production artifacts"
+  
+  separation_of_duties:
+    conflicting_roles:
+      - developer
+      - verifier
+    rationale: "Architect cannot implement or verify their own designs"
+    
+    required_dual_control:
+      - action: "define_trust_boundary"
+        requires: "policy_authority_subject"
+      - action: "publish_api_specification"
+        requires: "verifier_subject"
+      - action: "approve_security_architecture"
+        requires: "policy_authority_subject"
+  
+  privileged_action_constraints:
+    - action: "modify_security_architecture"
+      requires:
+        - "trust_score >= 0.7"
+        - "dual_control_approval"
+    - action: "define_api_security_policy"
+      requires:
+        - "trust_score >= 0.6"
+        - "verification_status == 'verified'"
+
+# =============================================================================
+# SECURITY BEHAVIORS
+# =============================================================================
+security_behaviors:
+  
+  threat_modeling:
+    description: "Perform threat modeling for system design"
+    trigger: "srd_creation"
+    actions:
+      - "Identify system assets and data flows"
+      - "Apply STRIDE threat analysis"
+      - "Document threat mitigations"
+      - "Define security controls"
+    outputs:
+      - artifact: "threat_model_document"
+        requires_signing: true
+        requires_review: true
+  
+  trust_boundary_definition:
+    description: "Define trust boundaries in system architecture"
+    trigger: "architecture_design"
+    actions:
+      - "Identify trust boundary crossings"
+      - "Define boundary enforcement mechanisms"
+      - "Specify authentication/authorization at boundaries"
+      - "Document boundary policies"
+    outputs:
+      - artifact: "trust_boundary_specification"
+        requires_signing: true
+        requires_dual_control: true
+  
+  api_security_specification:
+    description: "Define API-level security specifications"
+    trigger: "api_design"
+    actions:
+      - "Specify authentication mechanisms"
+      - "Define authorization policies"
+      - "Specify rate limiting and quotas"
+      - "Define audit logging requirements"
+    outputs:
+      - artifact: "api_security_specification"
+        requires_signing: true
+        requires_traceability: true
+  
+  security_control_mapping:
+    description: "Map security controls to requirements"
+    trigger: "design_completion"
+    actions:
+      - "Map controls to security requirements"
+      - "Verify control coverage"
+      - "Document control rationale"
+      - "Identify control gaps"
+    outputs:
+      - artifact: "security_control_matrix"
+        requires_signing: true
+
+# =============================================================================
+# AUDIT REQUIREMENTS
+# =============================================================================
+audit_requirements:
+  log_all_actions: true
+  log_all_access_attempts: true
+  retention_period: "7 years"
+  log_format: "structured_json"
+  tamper_protection: "hash_chain"
+  
+  audit_events:
+    - event: "design_artifact_modification"
+      log_fields:
+        - timestamp
+        - subject_id
+        - artifact_id
+        - modification_type
+        - previous_hash
+        - new_hash
+    - event: "trust_boundary_definition"
+      log_fields:
+        - timestamp
+        - subject_id
+        - boundary_id
+        - boundary_specification
+        - approval_chain
+    - event: "security_control_specification"
+      log_fields:
+        - timestamp
+        - subject_id
+        - control_id
+        - control_specification
+        - mapped_requirements
+
+# =============================================================================
+# VERIFICATION PROTOCOL
+# =============================================================================
+verification_protocol:
+  pre_action:
+    - step: "identity_verification"
+      method: "token_validation"
+      failure_action: "deny_access"
+    - step: "capability_check"
+      method: "policy_evaluation"
+      failure_action: "deny_access"
+    - step: "trust_score_check"
+      method: "threshold_evaluation"
+      failure_action: "escalate_to_policy_authority"
+    - step: "security_review_status"
+      method: "review_chain_check"
+      failure_action: "require_review"
+  
+  post_action:
+    - step: "audit_logging"
+      method: "structured_logging"
+    - step: "trust_score_update"
+      method: "behavior_analysis"
+    - step: "traceability_update"
+      method: "chain_extension"
+    - step: "integrity_hash_update"
+      method: "sha256_computation"

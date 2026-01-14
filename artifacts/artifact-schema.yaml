@@ -1,0 +1,504 @@
+# ZT-AISDLC Artifact Schema
+# Defines the security envelope structure for all artifacts
+
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "zt-aisdlc/artifact-schema/v1.0"
+title: "Zero Trust Artifact Schema"
+description: "Schema for security-critical artifacts in ZT-AISDLC framework"
+
+# =============================================================================
+# SCHEMA DEFINITION
+# =============================================================================
+
+type: object
+required:
+  - artifact_metadata
+  - security_envelope
+  - traceability
+  - access_policy
+  - content
+
+properties:
+  
+  # ---------------------------------------------------------------------------
+  # ARTIFACT METADATA
+  # ---------------------------------------------------------------------------
+  artifact_metadata:
+    type: object
+    description: "Core artifact identification and classification"
+    required:
+      - artifact_id
+      - artifact_type
+      - version
+      - status
+      - classification
+      - created_by
+      - created_at
+    properties:
+      artifact_id:
+        type: string
+        pattern: "^ART-[A-Z]{3}-[0-9]{3}(-v[0-9]+\\.[0-9]+)?$"
+        description: "Unique artifact identifier with optional version"
+      artifact_type:
+        type: string
+        enum:
+          - PRD
+          - FRD
+          - THREAT_IDENTIFICATION
+          - SRD
+          - THREAT_MODEL
+          - API_SPECIFICATION
+          - SECURITY_CONTROL_MATRIX
+          - CODE_ARTIFACT
+          - SECURITY_TEST_SUITE
+          - IMPLEMENTATION_TRACEABILITY
+          - VERIFICATION_REPORT
+          - SECURITY_ATTESTATION
+          - DEPLOYMENT_MANIFEST
+          - DEPLOYMENT_RECORD
+          - AUDIT_LOG
+      version:
+        type: string
+        pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        description: "Semantic version"
+      status:
+        type: string
+        enum:
+          - draft
+          - in_review
+          - approved
+          - verified
+          - deployed
+          - archived
+          - quarantined
+      classification:
+        type: string
+        enum:
+          - public
+          - internal
+          - confidential
+          - secret
+          - top_secret
+      created_by:
+        type: string
+        description: "Subject ID of creator"
+      created_at:
+        type: string
+        format: "date-time"
+      modified_by:
+        type: string
+        description: "Subject ID of last modifier"
+      modified_at:
+        type: string
+        format: "date-time"
+      phase:
+        type: string
+        enum:
+          - requirements
+          - design
+          - implementation
+          - verification
+          - deployment
+          - monitoring
+  
+  # ---------------------------------------------------------------------------
+  # SECURITY ENVELOPE
+  # ---------------------------------------------------------------------------
+  security_envelope:
+    type: object
+    description: "Security controls applied to artifact"
+    required:
+      - integrity
+      - signatures
+      - audit_binding
+    properties:
+      integrity:
+        type: object
+        required:
+          - hash_algorithm
+          - content_hash
+        properties:
+          hash_algorithm:
+            type: string
+            enum:
+              - SHA-256
+              - SHA-384
+              - SHA-512
+          content_hash:
+            type: string
+            description: "Hash of artifact content"
+          metadata_hash:
+            type: string
+            description: "Hash of artifact metadata"
+          envelope_hash:
+            type: string
+            description: "Hash of complete envelope"
+      signatures:
+        type: array
+        items:
+          type: object
+          required:
+            - signer_id
+            - signature_type
+            - signature
+            - signed_at
+          properties:
+            signer_id:
+              type: string
+              description: "Subject ID of signer"
+            signature_type:
+              type: string
+              enum:
+                - creator
+                - reviewer
+                - approver
+                - verifier
+            algorithm:
+              type: string
+              enum:
+                - Ed25519
+                - ECDSA-P256
+                - RSA-2048
+            signature:
+              type: string
+              description: "Cryptographic signature"
+            signed_at:
+              type: string
+              format: "date-time"
+            signed_content:
+              type: string
+              enum:
+                - content_only
+                - content_and_metadata
+                - full_envelope
+      audit_binding:
+        type: object
+        required:
+          - audit_log_reference
+          - creation_logged
+        properties:
+          audit_log_reference:
+            type: string
+            description: "Reference to audit log entry"
+          creation_logged:
+            type: boolean
+            const: true
+          modification_log_chain:
+            type: array
+            items:
+              type: string
+            description: "Chain of modification log references"
+  
+  # ---------------------------------------------------------------------------
+  # TRACEABILITY
+  # ---------------------------------------------------------------------------
+  traceability:
+    type: object
+    description: "Traceability links to related artifacts"
+    required:
+      - chain_position
+    properties:
+      chain_position:
+        type: string
+        enum:
+          - root
+          - intermediate
+          - leaf
+      parent_artifacts:
+        type: array
+        items:
+          type: object
+          required:
+            - artifact_id
+            - relationship
+          properties:
+            artifact_id:
+              type: string
+            artifact_hash:
+              type: string
+              description: "Hash of parent at link time"
+            relationship:
+              type: string
+              enum:
+                - derives_from
+                - implements
+                - verifies
+                - refines
+            link_verified:
+              type: boolean
+      child_artifacts:
+        type: array
+        items:
+          type: object
+          properties:
+            artifact_id:
+              type: string
+            relationship:
+              type: string
+      traceability_chain_hash:
+        type: string
+        description: "Hash of complete traceability chain"
+      requirements_traced:
+        type: array
+        items:
+          type: object
+          properties:
+            requirement_id:
+              type: string
+            requirement_type:
+              type: string
+            trace_type:
+              type: string
+              enum:
+                - satisfies
+                - partially_satisfies
+                - implements
+  
+  # ---------------------------------------------------------------------------
+  # ACCESS POLICY
+  # ---------------------------------------------------------------------------
+  access_policy:
+    type: object
+    description: "Access control policy for this artifact"
+    required:
+      - policy_id
+      - access_rules
+    properties:
+      policy_id:
+        type: string
+        description: "Reference to access policy"
+      access_rules:
+        type: object
+        properties:
+          read:
+            type: array
+            items:
+              type: object
+              properties:
+                subject_type:
+                  type: string
+                conditions:
+                  type: array
+                  items:
+                    type: string
+          write:
+            type: array
+            items:
+              type: object
+              properties:
+                subject_type:
+                  type: string
+                conditions:
+                  type: array
+                  items:
+                    type: string
+          verify:
+            type: array
+            items:
+              type: object
+              properties:
+                subject_type:
+                  type: string
+                conditions:
+                  type: array
+                  items:
+                    type: string
+          delete:
+            type: array
+            items:
+              type: object
+              properties:
+                subject_type:
+                  type: string
+                conditions:
+                  type: array
+                  items:
+                    type: string
+      classification_controls:
+        type: object
+        properties:
+          encryption_required:
+            type: boolean
+          encryption_algorithm:
+            type: string
+          key_reference:
+            type: string
+  
+  # ---------------------------------------------------------------------------
+  # VERSION CONTROL
+  # ---------------------------------------------------------------------------
+  version_control:
+    type: object
+    description: "Version control metadata"
+    properties:
+      version_history:
+        type: array
+        items:
+          type: object
+          properties:
+            version:
+              type: string
+            hash:
+              type: string
+            modified_by:
+              type: string
+            modified_at:
+              type: string
+              format: "date-time"
+            change_description:
+              type: string
+      previous_version_hash:
+        type: string
+      branching_info:
+        type: object
+        properties:
+          branch_name:
+            type: string
+          parent_branch:
+            type: string
+          merge_status:
+            type: string
+  
+  # ---------------------------------------------------------------------------
+  # CONTENT
+  # ---------------------------------------------------------------------------
+  content:
+    type: object
+    description: "Actual artifact content"
+    properties:
+      content_type:
+        type: string
+        enum:
+          - markdown
+          - yaml
+          - json
+          - code
+          - binary
+      content_encoding:
+        type: string
+        enum:
+          - utf-8
+          - base64
+      sections:
+        type: array
+        items:
+          type: object
+          properties:
+            section_id:
+              type: string
+            section_title:
+              type: string
+            content:
+              type: string
+            security_classification:
+              type: string
+
+# =============================================================================
+# ARTIFACT TYPE SPECIFIC EXTENSIONS
+# =============================================================================
+artifact_extensions:
+  
+  PRD:
+    required_sections:
+      - business_requirements
+      - stakeholder_approval
+      - initial_threat_context
+    security_requirements:
+      - stakeholder_signature_required
+      - threat_context_documented
+  
+  FRD:
+    required_sections:
+      - functional_requirements
+      - security_requirements
+      - threat_identification
+      - asset_classification
+      - traceability_matrix
+    security_requirements:
+      - security_requirements_documented
+      - threat_identification_complete
+      - traced_to_prd
+  
+  THREAT_MODEL:
+    required_sections:
+      - data_flow_diagrams
+      - trust_boundaries
+      - stride_analysis
+      - mitigations
+      - residual_risks
+    security_requirements:
+      - stride_complete
+      - mitigations_documented
+      - architect_signed
+  
+  SRD:
+    required_sections:
+      - system_architecture
+      - security_architecture
+      - trust_boundary_definitions
+      - api_specifications
+      - security_controls
+      - traceability_matrix
+    security_requirements:
+      - threat_model_integrated
+      - security_controls_mapped
+      - architect_signed
+  
+  SECURITY_ATTESTATION:
+    required_sections:
+      - verification_scope
+      - verification_methodology
+      - findings
+      - attestation_statement
+    security_requirements:
+      - verifier_independent
+      - evidence_based
+      - cryptographically_signed
+      - non_repudiable
+
+# =============================================================================
+# EXAMPLE
+# =============================================================================
+examples:
+  - artifact_metadata:
+      artifact_id: "ART-FRD-001-v1.0"
+      artifact_type: "FRD"
+      version: "1.0.0"
+      status: "approved"
+      classification: "confidential"
+      created_by: "zt-subject-analyst-00000001"
+      created_at: "2026-01-14T10:00:00Z"
+      phase: "requirements"
+    security_envelope:
+      integrity:
+        hash_algorithm: "SHA-256"
+        content_hash: "sha256:abc123..."
+      signatures:
+        - signer_id: "zt-subject-analyst-00000001"
+          signature_type: "creator"
+          algorithm: "Ed25519"
+          signature: "..."
+          signed_at: "2026-01-14T10:00:00Z"
+      audit_binding:
+        audit_log_reference: "AUDIT-2026-01-14-001"
+        creation_logged: true
+    traceability:
+      chain_position: "intermediate"
+      parent_artifacts:
+        - artifact_id: "ART-PRD-001"
+          artifact_hash: "sha256:parent123..."
+          relationship: "derives_from"
+          link_verified: true
+    access_policy:
+      policy_id: "POLICY-ART-FRD-001"
+      access_rules:
+        read:
+          - subject_type: "analyst"
+          - subject_type: "architect"
+          - subject_type: "verifier"
+        write:
+          - subject_type: "analyst"
+            conditions: ["status != 'approved'"]
+    content:
+      content_type: "markdown"
+      content_encoding: "utf-8"

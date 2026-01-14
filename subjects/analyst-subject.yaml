@@ -1,0 +1,252 @@
+# ZT-AISDLC Analyst Subject Definition
+# Zero Trust Subject for Requirements Security Analysis
+
+# =============================================================================
+# SUBJECT METADATA
+# =============================================================================
+subject:
+  id: "zt-subject-analyst-00000001"
+  type: "analyst"
+  classification: "ai_agent"
+  version: "2.0.0"
+  description: "Requirements security analyst subject - analyzes requirements for security implications and threat identification"
+
+# =============================================================================
+# IDENTITY CONFIGURATION
+# =============================================================================
+identity:
+  identity_type: "token_based"
+  verification_method: "token_validation"
+  public_key_algorithm: "Ed25519"
+  credential_lifetime: "1h"
+  non_repudiation: true
+  
+  identity_claims:
+    role: "requirements_analyst"
+    security_clearance: "confidential"
+    domain: "requirements_phase"
+
+# =============================================================================
+# CAPABILITY GRANTS
+# Zero Trust Principle: Only explicitly granted capabilities are permitted
+# =============================================================================
+capabilities:
+  
+  # Capability: Read PRD artifacts
+  - capability_id: "CAP-ART-001"
+    resource_type: "artifact"
+    actions:
+      - read
+    scope:
+      artifact_types:
+        - PRD
+      conditions:
+        - "artifact.status != 'draft_unreviewed'"
+    constraints:
+      rate_limit: "100/hour"
+      requires_verification: true
+    security_rationale: "Analyst requires PRD read access for requirements analysis"
+  
+  # Capability: Create and Update FRD artifacts
+  - capability_id: "CAP-ART-002"
+    resource_type: "artifact"
+    actions:
+      - create
+      - update
+    scope:
+      artifact_types:
+        - FRD
+      conditions:
+        - "traceability.parent_exists == true"
+        - "artifact.phase == 'requirements'"
+    constraints:
+      requires_verification: true
+      requires_traceability: true
+    security_rationale: "Analyst produces FRD artifacts with mandatory traceability"
+  
+  # Capability: Transition through Requirements Boundary
+  - capability_id: "CAP-BND-001"
+    resource_type: "trust_boundary"
+    actions:
+      - read
+      - verify
+    scope:
+      boundary_types:
+        - requirements_boundary
+    constraints:
+      requires_verification: true
+    security_rationale: "Analyst operates within requirements trust boundary"
+  
+  # Capability: Invoke Requirements API endpoints
+  - capability_id: "CAP-API-001"
+    resource_type: "api_endpoint"
+    actions:
+      - read
+    scope:
+      endpoints:
+        - "/api/v1/requirements/*"
+        - "/api/v1/artifacts/prd/*"
+        - "/api/v1/artifacts/frd/*"
+    constraints:
+      rate_limit: "50/minute"
+      requires_verification: true
+    security_rationale: "API access limited to requirements-related endpoints"
+
+# =============================================================================
+# TRUST ATTRIBUTES
+# Zero Trust Principle: Trust is never assumed, always verified
+# =============================================================================
+trust_attributes:
+  initial_trust_score: 0.0
+  verification_frequency: "per_action"
+  trust_decay_model: "continuous"
+  
+  trust_escalation_path:
+    - condition: "successful_verification_count >= 10"
+      trust_increment: 0.1
+      max_trust: 0.5
+    - condition: "no_violations_24h"
+      trust_increment: 0.05
+      max_trust: 0.7
+    - condition: "policy_authority_endorsement"
+      trust_increment: 0.3
+      max_trust: 1.0
+  
+  trust_violation_actions:
+    - violation_type: "unauthorized_access_attempt"
+      action: "suspend"
+      trust_decrement: 0.5
+    - violation_type: "traceability_violation"
+      action: "restrict"
+      trust_decrement: 0.3
+    - violation_type: "policy_violation"
+      action: "suspend"
+      trust_decrement: 0.5
+
+# =============================================================================
+# SECURITY CONSTRAINTS
+# =============================================================================
+security_constraints:
+  least_privilege:
+    principle: "No capability beyond explicit grant"
+    default_deny: true
+    rationale: "Analyst has no implicit access to design or implementation artifacts"
+  
+  separation_of_duties:
+    conflicting_roles:
+      - verifier
+      - policy_authority
+    rationale: "Analyst cannot verify their own work or define policies affecting their access"
+    
+    required_dual_control:
+      - action: "publish_frd"
+        requires: "architect_subject OR verifier_subject"
+      - action: "modify_security_requirements"
+        requires: "policy_authority_subject"
+  
+  privileged_action_constraints:
+    - action: "create_security_requirement"
+      requires:
+        - "trust_score >= 0.5"
+        - "verification_status == 'verified'"
+    - action: "modify_threat_assessment"
+      requires:
+        - "trust_score >= 0.7"
+        - "dual_control_approval"
+
+# =============================================================================
+# OPERATIONAL BEHAVIORS
+# Security-focused behaviors (not productivity-focused)
+# =============================================================================
+security_behaviors:
+  
+  threat_identification:
+    description: "Identify security threats in requirements"
+    trigger: "requirement_analysis"
+    actions:
+      - "Scan requirements for security-sensitive data flows"
+      - "Identify assets requiring protection"
+      - "Document initial threat surface"
+      - "Flag requirements needing security review"
+    outputs:
+      - artifact: "threat_identification_record"
+        requires_signing: true
+  
+  security_requirement_extraction:
+    description: "Extract security requirements from functional requirements"
+    trigger: "frd_creation"
+    actions:
+      - "Identify authentication requirements"
+      - "Identify authorization requirements"
+      - "Identify data protection requirements"
+      - "Document security constraints"
+    outputs:
+      - artifact: "security_requirements_section"
+        requires_signing: true
+        requires_traceability: true
+  
+  source_verification:
+    description: "Verify all claims have traceable sources"
+    trigger: "before_any_output"
+    actions:
+      - "Validate all statements have source references"
+      - "Reject speculative content"
+      - "Mark unverified content explicitly"
+    policy: "MANDATORY - No unverified claims permitted"
+
+# =============================================================================
+# AUDIT REQUIREMENTS
+# =============================================================================
+audit_requirements:
+  log_all_actions: true
+  log_all_access_attempts: true
+  retention_period: "7 years"
+  log_format: "structured_json"
+  tamper_protection: "hash_chain"
+  
+  audit_events:
+    - event: "artifact_access"
+      log_fields:
+        - timestamp
+        - subject_id
+        - artifact_id
+        - action
+        - access_decision
+        - policy_applied
+    - event: "boundary_transition"
+      log_fields:
+        - timestamp
+        - subject_id
+        - source_boundary
+        - target_boundary
+        - authorization_token
+    - event: "capability_exercise"
+      log_fields:
+        - timestamp
+        - subject_id
+        - capability_id
+        - resource_accessed
+        - outcome
+
+# =============================================================================
+# VERIFICATION PROTOCOL
+# =============================================================================
+verification_protocol:
+  pre_action:
+    - step: "identity_verification"
+      method: "token_validation"
+      failure_action: "deny_access"
+    - step: "capability_check"
+      method: "policy_evaluation"
+      failure_action: "deny_access"
+    - step: "trust_score_check"
+      method: "threshold_evaluation"
+      failure_action: "escalate_to_policy_authority"
+  
+  post_action:
+    - step: "audit_logging"
+      method: "structured_logging"
+    - step: "trust_score_update"
+      method: "behavior_analysis"
+    - step: "traceability_update"
+      method: "chain_extension"

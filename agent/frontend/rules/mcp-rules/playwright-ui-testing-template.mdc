@@ -1,0 +1,154 @@
+---
+alwaysApply: true
+---
+
+# Playwright MCP UI Testing Execution Flow
+
+## 1. Introduction
+
+This document describes the standard process for executing automated tests using **AI Assistant + Playwright MCP tools**.
+The AI will **serialize** BDD test case files, **generate an execution checklist**, **execute step by step and record results**, and finally **compile an execution report**.
+
+> Corresponding MCP tools
+>
+> - `auto_test_flow`: Returns this process rules document
+> - `initialize_test`: Receives test cases, serializes and returns **execution checklist**
+> - `record_step`: Reports results after each step completion (including expected/actual, code snippets)
+> - `summarize_results`: Calculates completion rate, duration, and various status statistics, outputs summary
+
+---
+
+## 1.1 Process Execution Guidelines (Important)
+
+**Every task execution must follow these principles:**
+
+1. **Single Source**: All test steps use the BDD file as the sole reference (Given / When / Then / Teardown).
+2. **Traceability**: Each step must call `record_step` and save: `testId`, `stepId`, `status`, `runPlaywrightCode`, `expectedOutcome`, `actualOutcome`, `result`.
+3. **Record Each Step**: **Report immediately after completing one step**; combining multiple operations into one record is prohibited.
+4. **Clear Status**: `status` can only be `success | warning | failed | skipped`. `failed` must include an error message or screenshot path.
+5. **Required Comparison**: For any step with "expected outcome", both `expectedOutcome` and `actualOutcome` must be filled and compared.
+6. **Strict Order**: Execute **sequentially** by default, unless the checklist indicates parallel execution is allowed.
+7. **Data Protection**: Destructive operations (such as delete, reset) are only allowed in the **Teardown** section.
+8. **Fixed Environment**: Browser type, headless mode, resolution, etc. must be consistent with `browser_create_instance` parameters to avoid UI differences.
+9. **Re-runnable**: The process must have **idempotency** (can be repeatedly executed with consistent results), check/restore state within steps when necessary.
+10. **Interruption Handling**: For critical failures, remaining steps can be stopped and `summarize_results` output directly; if continuation is allowed, subsequent steps must be marked with source risk.
+
+---
+
+## 2. Serialized Data
+
+The AI will parse the BDD file, convert each step to a standard structure, and **temporarily store it in local memory via MCP**.
+
+**Data Structure (Example)**
+
+```json
+{
+  "testId": "[Test Case ID]",
+  "meta": {
+    "title": "[Test Case Title]",
+    "goal": "[Test Goal Description]"
+  },
+  "browser": {
+    "browserType": "chromium",
+    "headless": false,
+    "viewport": { "width": 960, "height": 406 }
+  },
+  "steps": [
+    {
+      "id": "G1",
+      "type": "Given",
+      "description": "[Precondition Description]",
+      "expectedOutcome": "[Expected Outcome]"
+    },
+    {
+      "id": "W1",
+      "type": "When",
+      "description": "[Action Step Description]",
+      "expectedOutcome": "[Expected Outcome]"
+    },
+    {
+      "id": "T1",
+      "type": "Then",
+      "description": "[Verification Step Description]",
+      "expectedOutcome": "[Expected Outcome]"
+    },
+    {
+      "id": "TD1",
+      "type": "Teardown",
+      "description": "[Cleanup Step Description]",
+      "expectedOutcome": "[Expected Outcome]"
+    }
+  ]
+}
+```
+
+## 3. Execution Checklist
+
+initialize_test returns the serialized steps as a checklist for the AI to execute and check off step by step:
+
+**Execution Checklist (Example)**
+
+```
+[ ] [Given] G1: [Precondition Description]
+[ ] [When ] W1: [Action Step Description]
+[ ] [Then ] T1: [Verification Step Description]
+[ ] [Teardown] TD1: [Cleanup Step Description]
+```
+
+## 4. Record Step Results
+
+Call record_step after completing **each** step, and update the checklist status; uncompleted steps remain as pending:
+
+**record_step Request (Example)**
+
+```json
+{
+  "testId": "[Test Case ID]",
+  "stepId": "[Step ID]",
+  "description": "[Step Description]",
+  "status": "success",
+  "runPlaywrightCode": "[Executed Playwright Code]",
+  "expectedOutcome": "[Expected Outcome]",
+  "actualOutcome": "[Actual Outcome]",
+  "result": "[Execution Result Description]",
+  "evidence": {
+    "screenshotPath": "[Screenshot Path]",
+    "consoleLogs": "[Log Path]"
+  }
+}
+```
+
+**Checklist Feedback (Example)**
+
+```
+[x] [When ] W1: [Action Step Description]
+[ ] [Then ] T1: [Verification Step Description]
+...
+```
+
+## 5. Execution Results
+
+Call summarize_results after all steps are completed (or interrupted):
+
+**Execution Results (Example)**
+
+```
+# Test "[Test Case ID]" Execution Summary
+
+## Overall Status
+Status: ✅ Success
+Step Completion Rate: 100% (X/X)
+Execution Time: XXX seconds
+Total Steps (Executed/Total): X/X
+
+## Step Status
+✅ Success: X
+⚠️ Warning: X
+❌ Failed: X
+⏭ Skipped: X
+
+## Notes
+- Resolution: 960 × 406 (non-headless mode)
+- Tools Used: playwright-mcp-local-multi
+- Each step has been reported via `record_step` with evidence preserved
+```

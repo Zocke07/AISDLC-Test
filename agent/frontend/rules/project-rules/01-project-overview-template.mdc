@@ -1,0 +1,152 @@
+---
+alwaysApply: true
+---
+
+# Project Overview
+
+_Instructions: The project overview document is the core document of the entire project and should contain basic project information, architecture design, technology choices, and other key information_
+
+_Instructions: Fill in the official project name and a one-sentence description here, e.g., AI Training Partner Admin - AI Training Partner Management System_
+
+[Project Name] - [Project Brief Description]
+
+## Project Architecture
+
+_Instructions: Describe the overall architecture, main functional modules, and technology stack choices of the project_
+
+This project is a [Project Type] system based on [Technology Framework], providing [Main Function Description].
+
+_Instructions:_
+_- [Technology Framework]: such as Next.js, Vue.js, React, Angular, etc._
+_- [Project Type]: such as Management System, E-commerce Platform, Content Management System, etc._
+_- [Main Function Description]: briefly describe 3-5 core functional modules_
+
+_If the project has front-end/back-end separation or multi-system architecture, please explain here:_
+This project consists of [System Composition Description], requiring special attention to [Notes].
+
+_Example: This project includes frontend and backend. The frontend separates the frontend and backend codebases in the project. This project directory is the backend codebase. When reading related documents, there may be some frontend information. Pay special attention to whether descriptions or development are for frontend or backend to avoid confusion._
+
+## Directory Structure
+
+_Instructions: Describe the architecture pattern and main directory structure used in the project_
+
+The project adopts [Architecture Pattern] architecture, with the main directory structure as follows:
+
+### Main Directory Description
+
+_Instructions: Use a tree structure to clearly show the project's directory organization_
+
+```
+src/
+├── [Directory1]/                    # [Directory1 Function Description]
+│   ├── [Subdirectory1]/              # [Subdirectory Function Description]
+│   └── [Subdirectory2]/              # [Subdirectory Function Description]
+├── [Directory2]/                    # [Directory2 Function Description]
+└── [Directory3]/                    # [Directory3 Function Description]
+```
+
+_Instructions:_
+_- Directory names should use actual directory names, such as app, components, lib, types, etc._
+_- Function descriptions should be concise and clear, such as: page routes, shared components, utility functions, type definitions, etc._
+_- Depth can be adjusted based on project complexity_
+
+#### [Directory1] Features
+
+_Instructions: Provide detailed descriptions of important directories, especially those with special architectural designs_
+
+- **[Feature1]**: [Detailed Description]
+- **[Feature2]**: [Detailed Description]
+- **[Feature3]**: [Detailed Description]
+
+_Instructions:_
+_- Features should describe the unique aspects or important functions of the directory_
+_- Detailed descriptions should explain why it's designed this way and what problems it solves_
+
+## Route Design and Navigation Mechanism
+
+_Instructions: If the project has complex route design (such as multi-system, subdomain, route rewriting, etc.), please explain in detail_
+_If it's a simple single-page application, this section can be simplified_
+
+### Route Architecture
+
+This project adopts [Route Architecture Type] route architecture design:
+
+```
+[Route Level 1]: [Description]
+├── [Route1] ([Route Description])
+├── [Route2] ([Route Description])
+└── [Route3] ([Route Description])
+```
+
+_Instructions: Use tree structure to show route hierarchy relationships_
+
+### Route Configuration
+
+_Instructions: If there are special route configurations (such as route rewriting, middleware, etc.), please provide configuration examples_
+
+Route-related settings are configured in [Configuration File]:
+
+_Instructions: [Configuration File] such as: next.config.mjs, router.js, routes.ts, etc._
+
+```[Configuration Language]
+// Route configuration example
+[Configuration Content]
+```
+
+_Instructions:_
+_For example, domain-based automatic route rewriting is configured in `next.config.mjs`_
+
+### Route Redirect Mechanism Details
+
+_Instructions: If there are complex route redirect logic, please explain in stages_
+
+#### 1. [Stage 1 Name]
+
+- **Route**: [Route Format]
+- **Component**: [Component Path]
+- **Function**: [Function Description]
+  _Instructions:_
+  _- [Stage 1 Name]: such as Main Entry Stage, Domain Rewriting Stage, Internal Route Stage, etc._
+  _- [Route Format]: such as `/`, `/api/_`, `/:path`, etc.*
+*- [Component Path]: such as `src/app/page.tsx`, `src/components/Layout.tsx`, etc.\*
+  _- [Function Description]: briefly describe the main function of this stage_
+
+#### 2. [Stage 2 Name]
+
+[Detailed Description]
+_Instructions: Can include code examples, flowcharts, or detailed operation mechanism explanations_
+
+### Route Design Advantages
+
+1. **[Advantage1]**: [Description]
+2. **[Advantage2]**: [Description]
+3. **[Advantage3]**: [Description]
+4. **[Advantage4]**: [Description]
+5. **[Advantage5]**: [Description]
+
+### Subsystem Route Architecture
+
+_Instructions: If there are multiple subsystems or modules, list their respective route structures_
+
+- `[Subsystem1 Path]` - [Subsystem1 Description]
+  - `[Subroute1]/` - [Subroute1 Function]
+  - `[Subroute2]/` - [Subroute2 Function]
+- `[Subsystem2 Path]` - [Subsystem2 Description]
+  - `[Subroute1]/` - [Subroute1 Function]
+  - `[Subroute2]/` - [Subroute2 Function]
+
+_Instructions:_
+_- Subsystem paths should use actual route paths_
+_- Descriptions should briefly explain the main function of the subsystem_
+
+### Shared Components Directory
+
+_Instructions: List the shared component directories and main functions in the project_
+
+- `[Shared Components Directory1]/` - [Component Function Description]
+- `[Shared Components Directory2]/` - [Component Function Description]
+- `[Shared Components Directory3]/` - [Component Function Description]
+
+_Instructions:_
+_- Shared component directories should use actual paths, such as `src/components/ui/`_
+_- Function descriptions should describe the main purpose of components in that directory_

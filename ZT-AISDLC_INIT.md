@@ -228,7 +228,7 @@ initialization_phase_5:
 ## Initialization Checklist
 
 ### Pre-Initialization
-- [ ] Review [ZT-AISDLC_ARCHITECTURE.md](ZT-AISDLC_ARCHITECTURE.md)
+- [ ] Review [README.md](README.md)
 - [ ] Verify infrastructure prerequisites
 - [ ] Prepare Policy Authority credentials
 - [ ] Prepare subject provisioning data

@@ -61,7 +61,7 @@ Every action in the framework requires:
 
 ### Step 1: Understand the Architecture
 
-Read [ZT-AISDLC_ARCHITECTURE.md](ZT-AISDLC_ARCHITECTURE.md) to understand:
+Read [README.md](README.md) to understand:
 - The five Zero Trust principles applied
 - The conceptual architecture diagram
 - How SDLC phases map to trust boundaries
@@ -509,7 +509,7 @@ phase_2_design:
 - Federated and edge AI systems introduce distributed trust challenges
 - Need for security-first governance of AI agents in SDLC
 
-**Framework Reference**: `ZT-AISDLC_ARCHITECTURE.md` - Introduction section
+**Framework Reference**: `README.md` - Section 1 (Overview)
 
 ### 1.2 Problem Statement
 
@@ -579,7 +579,7 @@ Overview of remaining chapters.
 - Zero Trust components: PEP, PDP, PIPs
 - Application to enterprise environments
 
-**Framework Reference**: `ZT-AISDLC_ARCHITECTURE.md` - Zero Trust principles section
+**Framework Reference**: `README.md` - Section 2 (Zero Trust Principles)
 
 ### 2.3 Federated and Edge AI Systems
 
@@ -621,7 +621,7 @@ Overview of remaining chapters.
 - Core components: Subjects, Boundaries, Artifacts, APIs, Policies
 - Design principles and rationale
 
-**Framework Reference**: `ZT-AISDLC_ARCHITECTURE.md` - full document
+**Framework Reference**: `README.md` - Section 3 (Conceptual Architecture)
 
 ### 3.2 Zero Trust Subject Model
 

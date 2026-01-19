@@ -394,6 +394,121 @@ test_data:
 | EXP-3 | RQ2 (Audit) | H3: Audit system captures >99% security events | Event type | Capture rate | Request volume |
 | EXP-4 | RQ1 (Boundaries) | H4: Boundary enforcement blocks >95% violations | Crossing type | Block rate | Subject trust score |
 | EXP-5 | RQ5 (Federated) | H5: Policy sync achieves <1s latency | Node count | Sync latency, drift rate | Network conditions |
+| EXP-6 | RQ1 (Comparison) | H6: ZT-AISDLC achieves >20% better AI threat coverage than alternatives | Framework type | AI threat detection rate, policy complexity | Threat category, deployment model |
+
+---
+
+### Experiment 6: Comparative Framework Effectiveness (EXP-6)
+
+#### Objective
+Compare ZT-AISDLC's effectiveness against industry-standard alternatives to demonstrate competitive advantage and validate novelty claims.
+
+#### Frameworks to Compare
+
+| Framework | Type | Rationale | Implementation Approach |
+|-----------|------|-----------|------------------------|
+| **ZT-AISDLC** (Proposed) | AI + Zero Trust | Baseline for comparison | Full simulation (existing) |
+| **NIST SP 800-207 + AISDLC** | Zero Trust + AI | Combines industry standards without AI-specific Zero Trust | Adapt simulation with standard policies |
+| **Traditional AISDLC (BMAD-style)** | AI-centric | Existing AI SDLC without Zero Trust enforcement | Baseline with relaxed policies |
+| **Microsoft SDL + Generative AI** | Security-centric | Traditional SDL extended for AI | Policy-based controls without cryptographic tracing |
+
+#### Methodology
+
+**Setup:**
+```yaml
+comparative_setup:
+  test_environment:
+    - Identical artifact repository
+    - Identical subject pool (20 legitimate, 20 attackers)
+    - Identical threat scenarios (100 attacks per category)
+    - Identical network conditions (no federation)
+  
+  frameworks_tested:
+    - ZT-AISDLC: Full implementation with cryptographic tracing, ABAC policies, federated support
+    - NIST+AISDLC: Standard Zero Trust policies + AI agent governance (no crypto tracing)
+    - Traditional AISDLC: Role-based governance, limited audit, no integrity verification
+    - Microsoft SDL+AI: Manual policy checks, signature verification only
+  
+  test_duration: "2 hours per framework"
+  runs: "3 per framework for statistical significance"
+```
+
+**Test Scenarios:**
+
+| Scenario ID | Attack Category | ZT-AISDLC Detects | Alternative Detects | Why Different |
+|-------------|-----------------|-------------------|---------------------|---------------|
+| SC-1 | Spoofing | Cryptographic verification | Token check only | Crypto is stronger |
+| SC-2 | AI Hallucination | Attestation requirement | Not detected | AI-specific threat |
+| SC-3 | Prompt Injection | Input validator + policy | Input validator only | Policy adds layer |
+| SC-4 | Artifact Tampering | Hash chain verification | Hash check only | Chain catches linked tampering |
+| SC-5 | Privilege Escalation | ABAC context-aware | RBAC role-based | Context matters for AI |
+| SC-6 | Boundary Violation | Attestation + verification boundary | Process rule only | Cryptographic proof required |
+| SC-7 | Audit Evasion | Immutable audit chain | Audit log only | Chain prevents tampering |
+| SC-8 | Policy Bypass | Real-time policy evaluation | Static policies | Real-time adapts to threats |
+
+**Metrics:**
+
+| Metric Category | Metric | Formula | ZT-AISDLC Target | Comp. Framework Target |
+|-----------------|--------|---------|-----------------|---------------------|
+| **Coverage** | AI Threat Detection Rate | Detected AI threats / Total AI threats | >95% | <75% |
+| **Coverage** | Governance Completeness | Covered security domains / Total domains | 8/8 | 5/8 |
+| **Effectiveness** | True Positive Rate (All Threats) | TP / (TP + FN) | >95% | >80% |
+| **Effectiveness** | False Positive Rate | FP / (FP + TN) | <1% | >2% |
+| **Performance** | Policy Evaluation Latency | avg(evaluation_time) | <50ms | <100ms |
+| **Complexity** | Policy Definition Effort | Lines of policy code | Lower is better | Higher |
+| **Traceability** | Artifact Chain Integrity | Valid links / Total links | 100% | N/A (no chain) |
+| **Auditability** | Audit Event Completeness | Logged events / Expected events | >99.9% | >98% |
+
+#### Analysis Approach
+
+**Comparative Statistical Analysis:**
+```python
+import pandas as pd
+from scipy import stats
+
+def compare_frameworks(data_dict):
+    """
+    data_dict: {'ZT-AISDLC': df, 'NIST+AISDLC': df, ...}
+    """
+    results = {}
+    
+    for metric in ['detection_rate', 'false_positive_rate', 'latency']:
+        # Get data per framework
+        framework_data = {name: df[metric].values for name, df in data_dict.items()}
+        
+        # ANOVA for 3+ frameworks
+        f_stat, p_value = stats.f_oneway(*framework_data.values())
+        
+        # Pairwise t-tests with Bonferroni correction
+        frameworks = list(data_dict.keys())
+        comparisons = []
+        for i in range(len(frameworks)):
+            for j in range(i+1, len(frameworks)):
+                t_stat, p_val = stats.ttest_ind(
+                    framework_data[frameworks[i]], 
+                    framework_data[frameworks[j]]
+                )
+                comparisons.append({
+                    'pair': f"{frameworks[i]} vs {frameworks[j]}",
+                    'p_value': p_val,
+                    'significant': p_val < 0.05 / len(comparisons)  # Bonferroni
+                })
+        
+        results[metric] = {
+            'anova': {'f_stat': f_stat, 'p_value': p_value},
+            'pairwise': comparisons
+        }
+    
+    return results
+```
+
+#### Deliverables
+
+1. **Comparison Table**: Side-by-side feature matrix showing what each framework handles
+2. **Metric Comparison Chart**: Bar charts showing detection rates, latency, etc. per framework
+3. **Coverage Analysis**: Heatmap of which threats each framework detects
+4. **Complexity Assessment**: Lines of policy code, configuration effort per framework
+5. **Statistical Significance**: P-values and effect sizes for key metrics
 
 ---
 
@@ -618,9 +733,36 @@ federated_setup:
 
 ---
 
-## 2.5 Phase 4: Analysis & Writing (Weeks 13-16)
+## 2.5 Phase 4: Comparative Evaluation (Week 13)
 
-### Week 13-14: Statistical Analysis
+### Week 13: Comparative Framework Testing
+
+Execute EXP-6 (comparative evaluation) to position ZT-AISDLC against industry alternatives:
+
+**Timeline:**
+- Monday-Wednesday: Set up alternative frameworks in simulation environment
+- Thursday-Friday: Execute first round of comparative experiments
+- Weekend: Data processing and preliminary analysis
+
+**Deliverables:**
+- Comparison results dataset (3 runs × 4 frameworks × 100 scenarios)
+- Initial comparative statistical analysis
+- Draft comparison tables and visualizations
+
+---
+
+## 2.6 Phase 5: Analysis & Writing (Weeks 14-19)
+
+### Week 14: Comprehensive Statistical Analysis
+
+#### Comprehensive Analysis (All Experiments + Comparative)
+
+**All Experiments (EXP-1 through EXP-6):**
+- Descriptive statistics per experiment
+- Inferential statistics with hypothesis testing
+- Comparative analysis across frameworks
+- Effect size calculations
+- Confidence intervals and credible ranges
 
 #### Descriptive Statistics
 For each experiment:
@@ -671,7 +813,17 @@ def analyze_experiment(data_file):
     }
 ```
 
-### Week 15-16: Thesis Writing
+### Week 15-19: Thesis Writing
+
+#### Extended Writing Schedule
+
+| Week | Chapters | Focus | Target Pages |
+|------|----------|-------|---------------|
+| W15 | Ch. 1-2 | Introduction, Related Work | 30-35 |
+| W16 | Ch. 3-4 | Methodology, Results | 50-60 |
+| W17 | Ch. 5 | Discussion (with comparisons) | 25-30 |
+| W18 | Ch. 6 + Reviews | Conclusion, Appendices, First Review | 15-20 |
+| W19 | Final Polish | Revisions, Formatting, Submission | All chapters |
 
 #### Chapter Structure
 
@@ -679,10 +831,11 @@ def analyze_experiment(data_file):
 |---------|-------|---------|-------------|
 | 1. Introduction | 10-15 | Motivation, problem, RQs, objectives | Research framework diagram |
 | 2. Related Work | 20-25 | Literature review, gap analysis | Gap analysis table |
-| 3. Methodology | 30-40 | Framework design, experiment design | Architecture diagrams, YAML schemas |
-| 4. Results | 20-25 | Experiment results, statistical analysis | Charts, tables, confusion matrices |
-| 5. Discussion | 15-20 | Interpretation, implications, limitations | Comparison tables |
-| 6. Conclusion | 5-10 | Summary, contributions, future work | Contribution summary |
+| 3. Methodology | 30-40 | Framework design, all 6 experiment designs | Architecture diagrams, YAML schemas |
+| 4. Results | 30-35 | EXP-1 through EXP-5 results, detailed analysis | Charts, tables, confusion matrices |
+| 4b. Comparative Results | 10-15 | EXP-6 comparative analysis, framework comparison | Side-by-side tables, coverage heatmaps |
+| 5. Discussion | 20-25 | Interpretation, competitive advantages, limitations | Comparison tables, feature analysis |
+| 6. Conclusion | 5-10 | Summary, contributions, future work | Contribution summary table |
 
 ---
 
@@ -850,14 +1003,14 @@ def generate_workload(subjects, artifacts, request_mix):
 
 # PART 5: TIMELINE AND MILESTONES
 
-## 5.1 Detailed Timeline
+## 5.1 Detailed Timeline (19 Weeks)
 
 ```
 WEEK 1-2: Literature Review & Gap Analysis
 ├── W1: Systematic literature search
 ├── W1: Create literature matrix
 ├── W2: Gap analysis documentation
-└── W2: Research questions refinement
+└── W2: Research questions refinement (include comparison frameworks)
 
 WEEK 3-4: Framework Analysis
 ├── W3: NIST SP 800-207 mapping
@@ -866,40 +1019,70 @@ WEEK 3-4: Framework Analysis
 └── W4: Design rationale documentation
 
 WEEK 5-6: Simulation Architecture
-├── W5: Architecture design
+├── W5: Architecture design (support 4 frameworks)
 ├── W5: Technology selection
 ├── W6: Core component implementation
 └── W6: API endpoint implementation
 
 WEEK 7-8: Implementation & Data
-├── W7: Complete simulation environment
+├── W7: Complete ZT-AISDLC simulation
 ├── W7: Unit testing
-├── W8: Test data generation
-└── W8: Integration testing
+├── W8: Test data generation & framework setup
+└── W8: Integration testing (all components)
 
-WEEK 9-10: Experiments 1-3
+WEEK 9-11: Experiments 1-5 (Core Validation)
 ├── W9: EXP-1 (Policy enforcement)
 ├── W9: EXP-2 (Artifact integrity)
 ├── W10: EXP-3 (Audit completeness)
-└── W10: Initial data analysis
+├── W10: EXP-4 (Trust boundaries)
+├── W11: EXP-5 (Federated deployment)
+└── W11: Initial data analysis & QA
 
-WEEK 11-12: Experiments 4-5 & Analysis
-├── W11: EXP-4 (Trust boundaries)
-├── W11: EXP-5 (Federated)
-├── W12: Statistical analysis
-└── W12: Visualization creation
+WEEK 12: Comparative Framework Setup
+├── W12: Implement NIST+AISDLC policies in simulation
+├── W12: Adapt Traditional AISDLC policies
+├── W12: Set up Microsoft SDL+AI baseline
+└── W12: Framework compatibility testing
 
-WEEK 13-14: Writing (Chapters 1-3)
-├── W13: Chapter 1 (Introduction)
-├── W13: Chapter 2 (Related Work)
-├── W14: Chapter 3 (Methodology)
-└── W14: Review and revision
+WEEK 13: Comparative Experiment (EXP-6)
+├── W13: Execute EXP-6 (Mon-Wed) - all 3 runs × 4 frameworks
+├── W13: Data validation and cleanup (Thu)
+├── W13: Preliminary comparative analysis (Fri)
+└── W13: Framework comparison results summary
 
-WEEK 15-16: Writing (Chapters 4-6)
-├── W15: Chapter 4 (Results)
-├── W15: Chapter 5 (Discussion)
-├── W16: Chapter 6 (Conclusion)
-└── W16: Final review, formatting
+WEEK 14: Comprehensive Statistical Analysis
+├── W14: Descriptive statistics (all experiments)
+├── W14: Inferential statistics with hypothesis testing
+├── W14: Effect size calculations
+├── W14: Comparative statistical analysis (EXP-6)
+└── W14: Visualization creation (all charts/tables)
+
+WEEK 15: Writing - Chapters 1-2
+├── W15: Chapter 1 (Introduction) - 10-15 pages
+├── W15: Chapter 2 (Related Work) - 20-25 pages
+└── W15: Review for clarity and flow
+
+WEEK 16: Writing - Chapters 3-4
+├── W16: Chapter 3 (Methodology) - 30-40 pages
+├── W16: Chapter 4 (Results EXP-1 through EXP-5) - 30-35 pages
+└── W16: Integrate figures and tables
+
+WEEK 17: Writing - Comparative Results & Discussion
+├── W17: Chapter 4b (Comparative Results EXP-6) - 10-15 pages
+├── W17: Chapter 5 (Discussion with competitive analysis) - 20-25 pages
+└── W17: Highlight framework advantages
+
+WEEK 18: Writing - Conclusion & First Review
+├── W18: Chapter 6 (Conclusion) - 5-10 pages
+├── W18: Appendices & References
+├── W18: Submit for advisor review
+└── W18: Begin revisions
+
+WEEK 19: Final Polish & Submission
+├── W19: Incorporate advisor feedback
+├── W19: Final formatting and consistency check
+├── W19: Final proofreading
+└── W19: Submit final thesis
 ```
 
 ## 5.2 Milestone Deliverables
@@ -908,51 +1091,16 @@ WEEK 15-16: Writing (Chapters 4-6)
 |-----------|------|-------------|------------------|
 | M1 | 2 | Literature Review Complete | 50+ papers reviewed, gap matrix complete |
 | M2 | 4 | Framework Analysis Complete | Component mapping, schema validation |
-| M3 | 6 | Simulation Architecture | Design document, technology selected |
-| M4 | 8 | Working Simulation | All APIs functional, test data ready |
-| M5 | 10 | Experiments 1-3 Complete | Data collected, initial analysis |
-| M6 | 12 | All Experiments Complete | Full dataset, statistical analysis |
-| M7 | 14 | Draft Chapters 1-3 | Reviewed by advisor |
-| M8 | 16 | Complete Thesis Draft | Ready for submission |
-
----
-
-# PART 6: ARTIFACTS AND OUTPUTS
-
-## 6.1 Research Artifacts
-
-| Artifact | Format | Location | Purpose |
-|----------|--------|----------|---------|
-| Literature matrix | Excel/CSV | `/research/literature/` | Track reviewed papers |
-| Gap analysis | Markdown | `/research/analysis/` | Document research gaps |
-| Simulation code | Python/Node | `/simulation/` | Reproducible experiments |
-| Test data | JSON/CSV | `/data/` | Experiment inputs |
-| Raw results | CSV | `/results/raw/` | Experiment outputs |
-| Analysis scripts | Python/R | `/analysis/` | Statistical analysis |
-| Figures | PNG/PDF | `/thesis/figures/` | Thesis visualizations |
-| Thesis document | LaTeX/Word | `/thesis/` | Final document |
-
-## 6.2 Reproducibility Package
-
-```yaml
-reproducibility_package:
-  contents:
-    - readme.md  # Setup instructions
-    - requirements.txt  # Python dependencies
-    - package.json  # Node dependencies
-    - docker-compose.yaml  # Container setup
-    - /simulation/  # All simulation code
-    - /data/  # All test data
-    - /results/  # All raw results
-    - /analysis/  # Analysis scripts
-    - /thesis/  # Thesis source
-
-  execution:
-    1. Clone repository
-    2. Install dependencies
-    3. Run: `python run_all_experiments.py`
-    4. View results in: `/results/`
-```
+| M3 | 6 | Simulation Architecture | Design document, multi-framework support specified |
+| M4 | 8 | Working Simulation (ZT-AISDLC) | All APIs functional, test data ready |
+| M5 | 11 | Experiments 1-5 Complete | EXP-1 through EXP-5 data collected, validated |
+| M6 | 12 | Comparative Frameworks Ready | 3 alternative frameworks implemented, tested |
+| M7 | 13 | Comparative Experiment Complete | EXP-6 data collected, 3 runs × 4 frameworks |
+| M8 | 14 | All Statistical Analysis Complete | Descriptive, inferential, comparative analysis done |
+| M9 | 15 | Chapters 1-2 Draft | Introduction & Related Work reviewed |
+| M10 | 17 | Chapters 1-5 Draft | Methodology through Discussion with comparisons |
+| M11 | 18 | Complete Thesis Draft (v1) | Submitted to advisor for review |
+| M12 | 19 | Final Thesis | Revisions complete, ready for defense |
 
 ---
 

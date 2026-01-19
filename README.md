@@ -6,7 +6,22 @@
 
 > **Framework Title:** Zero Trust–Oriented AI Software Development Life Cycle (AI SDLC) Framework for Federated and Edge AI Systems, with API-Level Enforcement
 >
-> **Version:** 2.0.0-research | **Classification:** Academic Research Prototype | **Date:** 2026-01
+> **Version:** 2.0.0-research | **Classification:** Academic Research Prototype | **Date:** 2026-01  
+> **Master's Thesis**: Integrating Zero-Trust Principles into the AI Software Development Life Cycle for Federated Edge AI Systems
+
+---
+
+## 📚 Documentation Index
+
+| Document | Purpose | Audience |
+|----------|---------|----------|
+| **[README.md](README.md)** (this file) | Framework overview & technical architecture | Developers, researchers |
+| **[VIRTUAL_LAB_RESEARCH_PLAN.md](VIRTUAL_LAB_RESEARCH_PLAN.md)** | 18-week thesis research methodology (virtual laboratory) | Thesis committee, researchers |
+| **[QUICKSTART_VIRTUAL_LAB.md](QUICKSTART_VIRTUAL_LAB.md)** | Setup guide for GPU-based virtual lab (RTX 4000 Ada) | Implementation engineers |
+| **[GUIDE.md](GUIDE.md)** | Beginner-friendly usage guide | New users |
+| **[ZT-AISDLC_INIT.md](ZT-AISDLC_INIT.md)** | Framework initialization protocol | System administrators |
+
+**For Thesis Research**: Start with [VIRTUAL_LAB_RESEARCH_PLAN.md](VIRTUAL_LAB_RESEARCH_PLAN.md), then follow [QUICKSTART_VIRTUAL_LAB.md](QUICKSTART_VIRTUAL_LAB.md) for implementation.
 
 ---
 
@@ -412,11 +427,19 @@ ZT-AISDLC/
 
 ## 14. Quick Start
 
-1. **Understand Framework**: Read this README thoroughly
-2. **Initialize Framework**: Follow [ZT-AISDLC_INIT.md](ZT-AISDLC_INIT.md)
-3. **Understand Subjects**: Read [subjects/README.md](subjects/README.md)
-4. **Understand Boundaries**: Read [trust-boundaries/README.md](trust-boundaries/README.md)
-5. **Understand Artifacts**: Read [artifacts/README.md](artifacts/README.md)
+### For Thesis Research (Virtual Laboratory)
+1. **Read Research Plan**: [VIRTUAL_LAB_RESEARCH_PLAN.md](VIRTUAL_LAB_RESEARCH_PLAN.md) - Complete 18-week methodology
+2. **Setup Environment**: [QUICKSTART_VIRTUAL_LAB.md](QUICKSTART_VIRTUAL_LAB.md) - GPU-based virtual lab setup
+3. **Run Experiments**: Follow experimental protocols in research plan (Week 9-13)
+
+### For Framework Understanding
+1. **Read Overview**: This README (framework architecture)
+2. **Usage Guide**: [GUIDE.md](GUIDE.md) - Beginner-friendly walkthrough
+3. **Initialize Framework**: [ZT-AISDLC_INIT.md](ZT-AISDLC_INIT.md) - Technical initialization
+4. **Explore Components**:
+   - [subjects/README.md](subjects/README.md) - Subject model & identities
+   - [trust-boundaries/README.md](trust-boundaries/README.md) - SDLC phase boundaries
+   - [artifacts/README.md](artifacts/README.md) - Document templates & schemas
 6. **Review API Model**: Read [api-specifications/README.md](api-specifications/README.md)
 7. **Research Guide**: See [GUIDE.md](GUIDE.md) for thesis methodology
 

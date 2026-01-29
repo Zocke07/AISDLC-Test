@@ -10,7 +10,7 @@
 
 # PART 1: FRAMEWORK OVERVIEW
 
-## 2.1 Prerequisites
+## 1.1 Prerequisites
 
 ### Required Knowledge
 - Basic understanding of Zero Trust security principles
@@ -28,7 +28,7 @@ cd ZT-AISDLC
 # All files are YAML/Markdown documentation
 ```
 
-## 2.2 Framework Overview
+## 1.2 Framework Overview
 
 ### What is ZT-AISDLC?
 
@@ -59,7 +59,7 @@ Every action in the framework requires:
 3. **Integrity Protection** - Is the output tamper-proof?
 4. **Audit Logging** - Is this action recorded?
 
-## 2.3 Step-by-Step Framework Exploration
+## 1.3 Step-by-Step Framework Exploration
 
 ### Step 1: Understand the Architecture
 
@@ -135,7 +135,7 @@ Navigate to `threat-model/` and examine:
 - Prompt injection - Malicious input manipulation
 - Model manipulation - Tampering with AI models
 
-## 2.4 How Zero Trust is Enforced
+## 1.4 How Zero Trust is Enforced
 
 ### Per-Request Flow
 
@@ -182,7 +182,7 @@ boundary_crossing:
     - Audit record created
 ```
 
-## 2.5 Sample Workflow: Requirements to Design
+## 1.5 Sample Workflow: Requirements to Design
 
 ```yaml
 scenario: "Moving from Requirements Boundary to Design Boundary"

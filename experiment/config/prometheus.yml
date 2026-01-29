@@ -1,0 +1,53 @@
+# Prometheus Configuration for ZT-AISDLC Virtual Lab
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # Cloud Gateway
+  - job_name: 'zt-cloud-gateway'
+    static_configs:
+      - targets: ['cloud-gateway:8000']
+    metrics_path: '/metrics'
+
+  # Edge Node 1 (High Resource - Llama 3)
+  - job_name: 'zt-edge-gateway-1'
+    static_configs:
+      - targets: ['edge-gateway-1:8000']
+    metrics_path: '/metrics'
+
+  # Edge Node 2 (Medium Resource - CodeLlama)
+  - job_name: 'zt-edge-gateway-2'
+    static_configs:
+      - targets: ['edge-gateway-2:8000']
+    metrics_path: '/metrics'
+
+  # Edge Node 3 (Low Resource - TinyLlama)
+  - job_name: 'zt-edge-gateway-3'
+    static_configs:
+      - targets: ['edge-gateway-3:8000']
+    metrics_path: '/metrics'
+
+  # Edge Node 4 (Code Specialist - DeepSeek)
+  - job_name: 'zt-edge-gateway-4'
+    static_configs:
+      - targets: ['edge-gateway-4:8000']
+    metrics_path: '/metrics'
+
+  # Edge Node 5 (Verification - StarCoder)
+  - job_name: 'zt-edge-gateway-5'
+    static_configs:
+      - targets: ['edge-gateway-5:8000']
+    metrics_path: '/metrics'
+
+  # OPA Policy Server
+  - job_name: 'opa'
+    static_configs:
+      - targets: ['cloud-opa:8181']
+    metrics_path: '/metrics'
+
+  # Prometheus self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']

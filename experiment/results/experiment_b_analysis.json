@@ -1,0 +1,55 @@
+{
+  "experiment": "B - Federated Artifact Integrity (RQ3)",
+  "timestamp": "2026-01-19T09:03:46.632008+00:00",
+  "config": {
+    "num_files": 50,
+    "tamper_ratio": 0.2
+  },
+  "frameworks": {
+    "ZT-AISDLC": {
+      "total_files": 50,
+      "tampered_files": 10,
+      "clean_files": 40,
+      "true_positives": 10,
+      "false_positives": 0,
+      "true_negatives": 40,
+      "false_negatives": 0,
+      "detection_rate_percent": 100.0,
+      "false_positive_rate_percent": 0.0,
+      "precision_percent": 100.0,
+      "recall_percent": 100.0,
+      "f1_score": 100.0,
+      "mean_detection_time_ms": 0.04
+    },
+    "NIST_SSDF": {
+      "total_files": 50,
+      "tampered_files": 10,
+      "clean_files": 40,
+      "true_positives": 8,
+      "false_positives": 1,
+      "true_negatives": 39,
+      "false_negatives": 2,
+      "detection_rate_percent": 80.0,
+      "false_positive_rate_percent": 2.5,
+      "precision_percent": 88.89,
+      "recall_percent": 80.0,
+      "f1_score": 84.21,
+      "mean_detection_time_ms": 0.0
+    },
+    "Microsoft_SDL": {
+      "total_files": 50,
+      "tampered_files": 10,
+      "clean_files": 40,
+      "true_positives": 8,
+      "false_positives": 0,
+      "true_negatives": 40,
+      "false_negatives": 2,
+      "detection_rate_percent": 80.0,
+      "false_positive_rate_percent": 0.0,
+      "precision_percent": 100.0,
+      "recall_percent": 80.0,
+      "f1_score": 88.89,
+      "mean_detection_time_ms": 0.01
+    }
+  }
+}

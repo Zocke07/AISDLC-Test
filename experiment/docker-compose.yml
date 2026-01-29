@@ -1,0 +1,456 @@
+# ZT-AISDLC Virtual Federated Edge Laboratory
+# Master's Thesis: Integrating Zero-Trust Principles into AI SDLC for Federated Edge AI Systems
+# Hardware Target: Nvidia RTX 4000 Ada Generation (20GB VRAM)
+
+version: '3.8'
+
+services:
+  # =============================================================================
+  # CLOUD NODE - Central Policy Authority & Data Store
+  # =============================================================================
+  
+  cloud-postgres:
+    image: postgres:15
+    container_name: zt-cloud-postgres
+    environment:
+      POSTGRES_DB: zt_metadata
+      POSTGRES_USER: zt_admin
+      POSTGRES_PASSWORD: zt_secure_password_2026
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./config/init-db.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5432:5432"
+    networks:
+      - zt-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zt_admin -d zt_metadata"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 8G
+
+  cloud-opa:
+    image: openpolicyagent/opa:latest
+    container_name: zt-cloud-opa
+    command: run --server --addr :8181 /policies
+    ports:
+      - "8181:8181"
+    volumes:
+      - ./config/opa-policies:/policies
+    networks:
+      - zt-network
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8181/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+
+  cloud-elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    container_name: zt-cloud-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms2g -Xmx2g
+    ports:
+      - "9200:9200"
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    networks:
+      - zt-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -q 'green\\|yellow'"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+
+  # Central API Gateway (Policy Decision Point Aggregator)
+  cloud-gateway:
+    build:
+      context: ./src/zt_gateway
+      dockerfile: Dockerfile
+    container_name: zt-cloud-gateway
+    environment:
+      - NODE_TYPE=cloud
+      - NODE_ID=cloud-central
+      - OPA_ENDPOINT=http://cloud-opa:8181
+      - POSTGRES_HOST=cloud-postgres
+      - POSTGRES_DB=zt_metadata
+      - POSTGRES_USER=zt_admin
+      - POSTGRES_PASSWORD=zt_secure_password_2026
+      - ELASTICSEARCH_HOST=http://cloud-elasticsearch:9200
+      - LOG_LEVEL=INFO
+    ports:
+      - "8000:8000"
+    networks:
+      - zt-network
+    depends_on:
+      cloud-postgres:
+        condition: service_healthy
+      cloud-opa:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+
+  # =============================================================================
+  # EDGE NODE 1 - High Resource (Llama 3 8B with GPU)
+  # Simulates: Developer Workstation with dedicated GPU
+  # =============================================================================
+  
+  edge-ollama-1:
+    image: ollama/ollama:latest
+    container_name: zt-edge-ollama-1
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+    volumes:
+      - ollama-models:/root/.ollama
+    ports:
+      - "11434:11434"
+    networks:
+      - zt-network
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 8G
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  edge-gateway-1:
+    build:
+      context: ./src/zt_gateway
+      dockerfile: Dockerfile
+    container_name: zt-edge-gateway-1
+    environment:
+      - NODE_TYPE=edge
+      - NODE_ID=edge-node-1
+      - EDGE_RESOURCE_TIER=high
+      - OLLAMA_ENDPOINT=http://edge-ollama-1:11434
+      - OPA_ENDPOINT=http://cloud-opa:8181
+      - POSTGRES_HOST=cloud-postgres
+      - POSTGRES_DB=zt_metadata
+      - POSTGRES_USER=zt_admin
+      - POSTGRES_PASSWORD=zt_secure_password_2026
+      - ELASTICSEARCH_HOST=http://cloud-elasticsearch:9200
+      - DEFAULT_MODEL=llama3:8b-instruct-q4_K_M
+      - LOG_LEVEL=INFO
+    ports:
+      - "8001:8000"
+    networks:
+      - zt-network
+    depends_on:
+      - edge-ollama-1
+      - cloud-opa
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+
+  # =============================================================================
+  # EDGE NODE 2 - Medium Resource (CodeLlama 7B)
+  # Simulates: Edge Server / Build Agent
+  # =============================================================================
+  
+  edge-ollama-2:
+    image: ollama/ollama:latest
+    container_name: zt-edge-ollama-2
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+    volumes:
+      - ollama-models:/root/.ollama
+    ports:
+      - "11435:11434"
+    networks:
+      - zt-network
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  edge-gateway-2:
+    build:
+      context: ./src/zt_gateway
+      dockerfile: Dockerfile
+    container_name: zt-edge-gateway-2
+    environment:
+      - NODE_TYPE=edge
+      - NODE_ID=edge-node-2
+      - EDGE_RESOURCE_TIER=medium
+      - OLLAMA_ENDPOINT=http://edge-ollama-2:11434
+      - OPA_ENDPOINT=http://cloud-opa:8181
+      - POSTGRES_HOST=cloud-postgres
+      - POSTGRES_DB=zt_metadata
+      - POSTGRES_USER=zt_admin
+      - POSTGRES_PASSWORD=zt_secure_password_2026
+      - ELASTICSEARCH_HOST=http://cloud-elasticsearch:9200
+      - DEFAULT_MODEL=codellama:7b-instruct-q4_K_M
+      - LOG_LEVEL=INFO
+    ports:
+      - "8002:8000"
+    networks:
+      - zt-network
+    depends_on:
+      - edge-ollama-2
+      - cloud-opa
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 2G
+
+  # =============================================================================
+  # EDGE NODE 3 - Low Resource (TinyLlama CPU-only)
+  # Simulates: Embedded / IoT Edge Device
+  # =============================================================================
+  
+  edge-ollama-3:
+    image: ollama/ollama:latest
+    container_name: zt-edge-ollama-3
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+      - OLLAMA_NUM_GPU=0
+    volumes:
+      - ollama-models:/root/.ollama
+    ports:
+      - "11436:11434"
+    networks:
+      - zt-network
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+
+  edge-gateway-3:
+    build:
+      context: ./src/zt_gateway
+      dockerfile: Dockerfile
+    container_name: zt-edge-gateway-3
+    environment:
+      - NODE_TYPE=edge
+      - NODE_ID=edge-node-3
+      - EDGE_RESOURCE_TIER=low
+      - OLLAMA_ENDPOINT=http://edge-ollama-3:11434
+      - OPA_ENDPOINT=http://cloud-opa:8181
+      - POSTGRES_HOST=cloud-postgres
+      - POSTGRES_DB=zt_metadata
+      - POSTGRES_USER=zt_admin
+      - POSTGRES_PASSWORD=zt_secure_password_2026
+      - ELASTICSEARCH_HOST=http://cloud-elasticsearch:9200
+      - DEFAULT_MODEL=tinyllama:1.1b-chat-v1.0
+      - LOG_LEVEL=INFO
+    ports:
+      - "8003:8000"
+    networks:
+      - zt-network
+    depends_on:
+      - edge-ollama-3
+      - cloud-opa
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+
+  # =============================================================================
+  # EDGE NODE 4 - Code Specialist (DeepSeek Coder)
+  # Simulates: Specialized Code Generation Service
+  # =============================================================================
+  
+  edge-ollama-4:
+    image: ollama/ollama:latest
+    container_name: zt-edge-ollama-4
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+    volumes:
+      - ollama-models:/root/.ollama
+    ports:
+      - "11437:11434"
+    networks:
+      - zt-network
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  edge-gateway-4:
+    build:
+      context: ./src/zt_gateway
+      dockerfile: Dockerfile
+    container_name: zt-edge-gateway-4
+    environment:
+      - NODE_TYPE=edge
+      - NODE_ID=edge-node-4
+      - EDGE_RESOURCE_TIER=high
+      - OLLAMA_ENDPOINT=http://edge-ollama-4:11434
+      - OPA_ENDPOINT=http://cloud-opa:8181
+      - POSTGRES_HOST=cloud-postgres
+      - POSTGRES_DB=zt_metadata
+      - POSTGRES_USER=zt_admin
+      - POSTGRES_PASSWORD=zt_secure_password_2026
+      - ELASTICSEARCH_HOST=http://cloud-elasticsearch:9200
+      - DEFAULT_MODEL=deepseek-coder:6.7b-instruct-q4_K_M
+      - LOG_LEVEL=INFO
+    ports:
+      - "8004:8000"
+    networks:
+      - zt-network
+    depends_on:
+      - edge-ollama-4
+      - cloud-opa
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+
+  # =============================================================================
+  # EDGE NODE 5 - Verification (StarCoder)
+  # Simulates: Code Review / Security Analysis Service
+  # =============================================================================
+  
+  edge-ollama-5:
+    image: ollama/ollama:latest
+    container_name: zt-edge-ollama-5
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+    volumes:
+      - ollama-models:/root/.ollama
+    ports:
+      - "11438:11434"
+    networks:
+      - zt-network
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 2G
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  edge-gateway-5:
+    build:
+      context: ./src/zt_gateway
+      dockerfile: Dockerfile
+    container_name: zt-edge-gateway-5
+    environment:
+      - NODE_TYPE=edge
+      - NODE_ID=edge-node-5
+      - EDGE_RESOURCE_TIER=medium
+      - OLLAMA_ENDPOINT=http://edge-ollama-5:11434
+      - OPA_ENDPOINT=http://cloud-opa:8181
+      - POSTGRES_HOST=cloud-postgres
+      - POSTGRES_DB=zt_metadata
+      - POSTGRES_USER=zt_admin
+      - POSTGRES_PASSWORD=zt_secure_password_2026
+      - ELASTICSEARCH_HOST=http://cloud-elasticsearch:9200
+      - DEFAULT_MODEL=starcoder:1b
+      - LOG_LEVEL=INFO
+    ports:
+      - "8005:8000"
+    networks:
+      - zt-network
+    depends_on:
+      - edge-ollama-5
+      - cloud-opa
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+
+  # =============================================================================
+  # MONITORING STACK
+  # =============================================================================
+  
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: zt-prometheus
+    volumes:
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - zt-network
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: zt-grafana
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./config/grafana/provisioning:/etc/grafana/provisioning
+    ports:
+      - "3000:3000"
+    networks:
+      - zt-network
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=zt_grafana_2026
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+
+# =============================================================================
+# NETWORKS & VOLUMES
+# =============================================================================
+
+networks:
+  zt-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+
+volumes:
+  postgres-data:
+  es-data:
+  ollama-models:
+  prometheus-data:
+  grafana-data:

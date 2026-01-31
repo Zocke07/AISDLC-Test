@@ -1,0 +1,68 @@
+# ZT-AISDLC Experiment Configuration
+# ====================================
+
+# Experiment Settings
+experiment:
+  # Default number of iterations per experiment
+  iterations: 50
+  
+  # Warmup requests before measurement
+  warmup_requests: 10
+  
+  # Random seed for reproducibility
+  seed: 42
+
+# Docker Service Endpoints
+services:
+  # Cloud gateway (central policy authority)
+  cloud_gateway: "http://localhost:8000"
+  
+  # Edge gateways (1-5)
+  edge_gateways:
+    - "http://localhost:8001"  # Edge 1 - High resource (phi3:mini)
+    - "http://localhost:8002"  # Edge 2 - Medium resource (codellama)
+    - "http://localhost:8003"  # Edge 3 - Low resource (tinyllama)
+    - "http://localhost:8004"  # Edge 4 - Code specialist (deepseek)
+    - "http://localhost:8005"  # Edge 5 - Verification (starcoder)
+  
+  # Direct Ollama access (for baseline)
+  ollama: "http://localhost:11434"
+  
+  # OPA Policy Server
+  opa: "http://localhost:8181"
+  
+  # PostgreSQL Database
+  postgres:
+    host: "localhost"
+    port: 5432
+    database: "zt_metadata"
+    user: "zt_admin"
+
+# Experiment A: Performance Overhead
+experiment_a:
+  num_requests: 50
+  model: "phi3:mini"
+  max_tokens: 256
+  subject_id: "thesis-experiment-a"
+
+# Experiment B: Federated Integrity
+experiment_b:
+  num_artifacts: 20
+  tamper_ratio: 0.2  # 20% of artifacts will be tampered
+  tamper_types:
+    byte_flip: 0.4
+    content_injection: 0.4
+    truncation: 0.2
+
+# Experiment C: Threat Detection
+experiment_c:
+  num_threat_cases: 100
+  benign_ratio: 0.4  # 40% benign, 60% attacks
+  subject_id: "thesis-experiment-c"
+
+# Output Settings
+output:
+  results_dir: "results"
+  format: "json"  # json, csv
+  include_raw_data: true
+  generate_latex: true

@@ -1,0 +1,63 @@
+# ZT-AISDLC Consolidated Experiment Requirements
+# ================================================
+# Install with: pip install -r requirements.txt
+#
+# For GPU support (NVIDIA CUDA), first install PyTorch:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu121
+
+# HTTP Clients & Networking
+# -------------------------
+httpx>=0.26.0              # Modern async HTTP client
+requests>=2.31.0           # Sync HTTP client (backup)
+aiohttp>=3.9.0             # Async HTTP client
+
+# Data Processing
+# ---------------
+numpy>=1.24.0
+pandas>=2.0.0
+
+# Statistical Analysis (thesis-grade rigor)
+# -----------------------------------------
+scipy>=1.10.0              # Statistical tests (t-test, Wilcoxon, etc.)
+scikit-learn>=1.2.0        # Metrics, cross-validation
+
+# Visualization for thesis figures
+# --------------------------------
+matplotlib>=3.7.0
+seaborn>=0.12.0
+
+# Configuration & Serialization
+# -----------------------------
+pyyaml>=6.0.0
+
+# Progress Indicators
+# -------------------
+tqdm>=4.65.0
+
+# Docker Integration (for service management)
+# -------------------------------------------
+docker>=7.0.0              # Docker SDK for Python
+
+# Type Hints
+# ----------
+typing_extensions>=4.5.0
+
+# ================================================
+# INSTALLATION INSTRUCTIONS
+# ================================================
+#
+# 1. Create and activate virtual environment:
+#    python -m venv .venv
+#    .venv\Scripts\activate  (Windows)
+#    source .venv/bin/activate  (Linux/Mac)
+#
+# 2. Install requirements:
+#    pip install -r requirements.txt
+#
+# 3. Start Docker infrastructure:
+#    cd infrastructure
+#    docker-compose up -d
+#
+# 4. Run experiments:
+#    python scripts/run_experiments.py --check-services
+#    python scripts/run_experiments.py --all

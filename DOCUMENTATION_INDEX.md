@@ -12,8 +12,12 @@
 
 | If you want to... | Read this document |
 |-------------------|-------------------|
+| **Get thesis defense overview** | [THESIS_SUMMARY.md](THESIS_SUMMARY.md) - Executive summary for thesis defense |
 | **Understand the framework** | [README.md](README.md) - Technical architecture & concepts |
 | **Use the framework** | [GUIDE.md](GUIDE.md) - Step-by-step usage guide |
+| **Run experiments** | [experiment_main/EXPERIMENT_DOCUMENTATION.md](experiment_main/EXPERIMENT_DOCUMENTATION.md) - Full experiment guide |
+| **Prepare thesis data** | [THESIS_DATA_GUIDE.md](THESIS_DATA_GUIDE.md) - Data preparation quick start |
+| **Review audit status** | [AUDIT_REPORT.md](AUDIT_REPORT.md) - Framework integration audit |
 | **Conduct thesis research** | [VIRTUAL_LAB_RESEARCH_PLAN.md](VIRTUAL_LAB_RESEARCH_PLAN.md) - Complete 18-week research plan |
 | **Set up the virtual lab** | [QUICKSTART_VIRTUAL_LAB.md](QUICKSTART_VIRTUAL_LAB.md) - Implementation guide for RTX 4000 Ada GPU |
 | **Initialize the framework** | [ZT-AISDLC_INIT.md](ZT-AISDLC_INIT.md) - Technical initialization protocol |

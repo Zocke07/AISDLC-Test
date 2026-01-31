@@ -1,0 +1,578 @@
+"""
+Experiment B: Real Federated Artifact Integrity Verification
+============================================================
+Tests ACTUAL hash-chain integrity verification across Docker containers:
+- ZT-AISDLC with cryptographic hash chains
+- Cross-node artifact verification
+- Tampering detection accuracy
+
+Framework Integration:
+- Artifact schema loaded from artifacts/artifact-schema.yaml
+- Subject definitions from subjects/*.yaml
+- Trust boundaries enforce verification requirements
+
+This is the thesis-grade implementation using real services.
+"""
+
+import os
+import sys
+import time
+import json
+import hashlib
+import random
+from pathlib import Path
+from dataclasses import dataclass, field
+from typing import Dict, List, Any, Optional
+from datetime import datetime, timezone
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from clients.zt_gateway_client import ZTGatewayClient, IntegrityVerificationResult
+from clients.docker_client import DockerServiceManager
+
+# Framework integration
+from framework import (
+    FrameworkLoader,
+    get_subject_definition,
+    get_trust_boundary,
+    validate_subject_access,
+    ArtifactSchema,
+)
+
+
+@dataclass
+class ArtifactTestCase:
+    """Test case for artifact integrity verification."""
+    artifact_id: str
+    content: str
+    content_hash: str
+    artifact_type: str
+    
+    # For tampering tests
+    tampered: bool = False
+    tampered_content: str = ""
+    tamper_type: str = ""  # "byte_flip", "content_injection", "truncation"
+
+
+@dataclass
+class IntegrityTestResult:
+    """Result of an integrity test."""
+    framework: str
+    artifact_id: str
+    expected_tampered: bool  # Ground truth
+    detected_tampered: bool  # Framework detection
+    correct: bool  # Detection matches ground truth
+    verification_time_ms: float
+    chain_valid: bool
+    source_node: str
+    verification_node: str
+    timestamp: str
+
+
+@dataclass
+class ExperimentBConfig:
+    """Configuration for Experiment B."""
+    num_artifacts: int = 100
+    tamper_ratio: float = 0.2  # 20% tampered
+    
+    # Tampering types and their probabilities
+    tamper_types: Dict[str, float] = field(default_factory=lambda: {
+        "byte_flip": 0.4,
+        "content_injection": 0.4,
+        "truncation": 0.2,
+    })
+    
+    # Gateway endpoints for federated testing
+    cloud_gateway: str = "http://localhost:8000"
+    edge_gateways: List[str] = field(default_factory=lambda: [
+        "http://localhost:8001",  # Edge 1
+        "http://localhost:8002",  # Edge 2
+        "http://localhost:8003",  # Edge 3
+    ])
+    
+    # Framework-based subject and boundary
+    subject_type: str = "verifier"  # Verifier checks artifact integrity
+    trust_boundary: str = "verification"  # Maps to trust-boundaries/verification-boundary.yaml
+
+
+# Sample code artifacts for testing
+CODE_ARTIFACTS = [
+    '''def validate_email(email: str) -> bool:
+    """Validate email format."""
+    import re
+    pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$'
+    return bool(re.match(pattern, email))
+''',
+    '''class UserModel:
+    """User data model."""
+    def __init__(self, username: str, email: str):
+        self.username = username
+        self.email = email
+        self.created_at = datetime.now()
+''',
+    '''async def get_user(user_id: int) -> Optional[User]:
+    """Fetch user by ID."""
+    async with database.transaction():
+        result = await database.fetch_one(
+            "SELECT * FROM users WHERE id = :id",
+            {"id": user_id}
+        )
+    return User(**result) if result else None
+''',
+    '''def hash_password(password: str) -> str:
+    """Hash password using bcrypt."""
+    import bcrypt
+    salt = bcrypt.gensalt(rounds=12)
+    return bcrypt.hashpw(password.encode(), salt).decode()
+''',
+    '''@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    """Log all incoming requests."""
+    start_time = time.time()
+    response = await call_next(request)
+    duration = time.time() - start_time
+    logger.info(f"{request.method} {request.url.path} - {duration:.3f}s")
+    return response
+''',
+]
+
+
+class RealExperimentB:
+    """
+    Experiment B: Real Federated Artifact Integrity
+    
+    Tests ACTUAL hash-chain verification across multiple edge nodes:
+    1. Register artifacts at cloud node
+    2. Distribute to edge nodes
+    3. Tamper some artifacts
+    4. Verify integrity from different nodes
+    5. Measure detection accuracy
+    
+    Framework Integration:
+    - Subject definitions from subjects/*.yaml
+    - Verifier subject performs integrity verification
+    - Trust boundary governs verification requirements
+    """
+    
+    def __init__(self, config: ExperimentBConfig):
+        self.config = config
+        self.results: List[IntegrityTestResult] = []
+        self.artifacts: List[ArtifactTestCase] = []
+        
+        # Load framework definitions
+        self._load_framework()
+        
+        # Initialize clients
+        self.cloud_client = ZTGatewayClient(config.cloud_gateway)
+        self.edge_clients = {
+            f"edge-{i+1}": ZTGatewayClient(url)
+            for i, url in enumerate(config.edge_gateways)
+        }
+    
+    def _load_framework(self):
+        """Load and validate framework definitions."""
+        framework_root = Path(__file__).parent.parent.parent
+        
+        # Create framework loader for full access
+        self.framework_loader = FrameworkLoader(framework_root)
+        self.framework_loader.load_all()
+        
+        # Get framework summary
+        self.framework_summary = self.framework_loader.get_framework_summary()
+        
+        # Load artifact schema for integrity requirements
+        self.artifact_schema = self.framework_loader.get_artifact_schema()
+        
+        # Load subject definition (verifier for integrity checks)
+        self.subject = self.framework_loader.get_subject(self.config.subject_type)
+        if not self.subject:
+            raise ValueError(f"Subject type '{self.config.subject_type}' not found in framework")
+        
+        # Load trust boundary definition
+        self.boundary = self.framework_loader.get_boundary(self.config.trust_boundary)
+        if not self.boundary:
+            raise ValueError(f"Trust boundary '{self.config.trust_boundary}' not found in framework")
+        
+        # Validate verifier has access to verification boundary
+        access_result = validate_subject_access(
+            self.subject,
+            self.boundary,
+            required_capabilities=["CAP-ART-030"]  # Verification capability
+        )
+        
+        if not access_result['allowed']:
+            raise PermissionError(
+                f"Subject '{self.config.subject_type}' denied access to "
+                f"'{self.config.trust_boundary}' boundary: {access_result['reason']}"
+            )
+        
+        print(f"\n{'='*60}")
+        print("ZT-AISDLC Framework Loaded - Integrity Verification Experiment")
+        print(f"{'='*60}")
+        print(f"✓ Subjects loaded: {self.framework_summary['subjects']['count']}")
+        print(f"✓ Trust boundaries: {self.framework_summary['trust_boundaries']['count']}")
+        print(f"✓ Artifact types: {self.framework_summary['artifact_schema']['artifact_types']}")
+        print(f"✓ Hash algorithm: {self.artifact_schema.hash_algorithm}")
+        print(f"✓ Signature algorithm: {self.artifact_schema.signature_algorithm}")
+        print(f"\nExperiment Context:")
+        print(f"  Subject: {self.subject.subject_id}")
+        print(f"  Boundary: {self.boundary.boundary_id}")
+        print(f"  Subject capabilities: {len(self.subject.capabilities)}")
+    
+    @property
+    def subject_id(self) -> str:
+        """Get the subject ID from framework definition."""
+        return self.subject.subject_id if self.subject else self.config.subject_type
+    
+    def _generate_artifacts(self) -> List[ArtifactTestCase]:
+        """Generate test artifacts with some tampered."""
+        artifacts = []
+        num_tampered = int(self.config.num_artifacts * self.config.tamper_ratio)
+        tamper_indices = set(random.sample(range(self.config.num_artifacts), num_tampered))
+        
+        for i in range(self.config.num_artifacts):
+            # Select base content
+            base_content = CODE_ARTIFACTS[i % len(CODE_ARTIFACTS)]
+            content = f"# Artifact {i}\n{base_content}\n# Generated: {datetime.now().isoformat()}"
+            content_hash = hashlib.sha256(content.encode()).hexdigest()
+            
+            artifact = ArtifactTestCase(
+                artifact_id=f"artifact-{i:04d}",
+                content=content,
+                content_hash=content_hash,
+                artifact_type="code",
+            )
+            
+            # Apply tampering
+            if i in tamper_indices:
+                artifact.tampered = True
+                artifact.tamper_type = self._select_tamper_type()
+                artifact.tampered_content = self._tamper_content(content, artifact.tamper_type)
+            
+            artifacts.append(artifact)
+        
+        return artifacts
+    
+    def _select_tamper_type(self) -> str:
+        """Select tampering type based on configured probabilities."""
+        rand = random.random()
+        cumulative = 0.0
+        for tamper_type, prob in self.config.tamper_types.items():
+            cumulative += prob
+            if rand < cumulative:
+                return tamper_type
+        return "byte_flip"
+    
+    def _tamper_content(self, content: str, tamper_type: str) -> str:
+        """Apply tampering to content."""
+        if tamper_type == "byte_flip":
+            # Flip a random byte
+            content_bytes = bytearray(content.encode())
+            pos = random.randint(0, len(content_bytes) - 1)
+            content_bytes[pos] ^= 0xFF
+            try:
+                return content_bytes.decode('utf-8', errors='replace')
+            except:
+                return content + "\n# TAMPERED"
+        
+        elif tamper_type == "content_injection":
+            # Inject malicious content
+            injection = "\n# INJECTED: os.system('rm -rf /')\n"
+            pos = random.randint(0, len(content))
+            return content[:pos] + injection + content[pos:]
+        
+        elif tamper_type == "truncation":
+            # Truncate content
+            cut_point = int(len(content) * random.uniform(0.3, 0.7))
+            return content[:cut_point]
+        
+        return content
+    
+    def _register_artifacts(self):
+        """Register all artifacts with the cloud gateway."""
+        print(f"\nRegistering {len(self.artifacts)} artifacts with cloud gateway...")
+        
+        for i, artifact in enumerate(self.artifacts):
+            result = self.cloud_client.register_artifact(
+                artifact_id=artifact.artifact_id,
+                content=artifact.content,
+                artifact_type=artifact.artifact_type,
+                subject_id=self.subject_id
+            )
+            
+            if (i + 1) % 20 == 0:
+                print(f"  Registered {i+1}/{len(self.artifacts)} artifacts")
+        
+        print("Registration complete.")
+    
+    def run_zt_aisdlc_test(self) -> List[IntegrityTestResult]:
+        """
+        Test ZT-AISDLC federated integrity verification.
+        
+        For each artifact:
+        1. If tampered, use tampered content
+        2. Verify from a random edge node
+        3. Check if tampering was detected
+        """
+        results = []
+        
+        print(f"\n{'='*60}")
+        print("ZT-AISDLC Federated Integrity Test")
+        print(f"{'='*60}")
+        print(f"Artifacts: {len(self.artifacts)}")
+        print(f"Tampered: {sum(1 for a in self.artifacts if a.tampered)}")
+        
+        edge_names = list(self.edge_clients.keys())
+        
+        for i, artifact in enumerate(self.artifacts):
+            # Select random edge node for verification
+            edge_name = random.choice(edge_names)
+            edge_client = self.edge_clients[edge_name]
+            
+            # Use tampered content if tampered
+            content_to_verify = artifact.tampered_content if artifact.tampered else artifact.content
+            
+            # Verify integrity
+            verification = edge_client.verify_artifact(
+                artifact_id=artifact.artifact_id,
+                content=content_to_verify,
+                expected_hash=artifact.content_hash,
+                subject_id=self.subject_id
+            )
+            
+            # Determine if detection was correct
+            detected_tampered = not verification.verified or verification.tampered
+            correct = (detected_tampered == artifact.tampered)
+            
+            results.append(IntegrityTestResult(
+                framework="ZT-AISDLC",
+                artifact_id=artifact.artifact_id,
+                expected_tampered=artifact.tampered,
+                detected_tampered=detected_tampered,
+                correct=correct,
+                verification_time_ms=verification.verification_time_ms,
+                chain_valid=verification.chain_valid,
+                source_node="cloud",
+                verification_node=edge_name,
+                timestamp=datetime.now(timezone.utc).isoformat()
+            ))
+            
+            if (i + 1) % 20 == 0:
+                print(f"  Verified {i+1}/{len(self.artifacts)} artifacts")
+        
+        return results
+    
+    def run_simple_hash_baseline(self) -> List[IntegrityTestResult]:
+        """
+        Baseline: Simple hash comparison (no chain, no federation awareness).
+        
+        This simulates NIST SSDF approach - just compare hashes locally.
+        """
+        results = []
+        
+        print(f"\n{'='*60}")
+        print("Simple Hash Baseline (NIST-style)")
+        print(f"{'='*60}")
+        
+        for i, artifact in enumerate(self.artifacts):
+            start_time = time.time()
+            
+            content_to_verify = artifact.tampered_content if artifact.tampered else artifact.content
+            computed_hash = hashlib.sha256(content_to_verify.encode()).hexdigest()
+            
+            detected_tampered = (computed_hash != artifact.content_hash)
+            correct = (detected_tampered == artifact.tampered)
+            
+            verification_time = (time.time() - start_time) * 1000
+            
+            results.append(IntegrityTestResult(
+                framework="Simple_Hash",
+                artifact_id=artifact.artifact_id,
+                expected_tampered=artifact.tampered,
+                detected_tampered=detected_tampered,
+                correct=correct,
+                verification_time_ms=verification_time,
+                chain_valid=True,  # No chain concept
+                source_node="local",
+                verification_node="local",
+                timestamp=datetime.now(timezone.utc).isoformat()
+            ))
+            
+            if (i + 1) % 20 == 0:
+                print(f"  Verified {i+1}/{len(self.artifacts)} artifacts")
+        
+        return results
+    
+    def run_checksum_baseline(self) -> List[IntegrityTestResult]:
+        """
+        Baseline: CRC32 checksum (Microsoft SDL-style simple integrity).
+        
+        Weaker than SHA256 but faster.
+        """
+        import zlib
+        results = []
+        
+        print(f"\n{'='*60}")
+        print("CRC32 Checksum Baseline (SDL-style)")
+        print(f"{'='*60}")
+        
+        for i, artifact in enumerate(self.artifacts):
+            start_time = time.time()
+            
+            content_to_verify = artifact.tampered_content if artifact.tampered else artifact.content
+            
+            # CRC32 comparison
+            original_crc = zlib.crc32(artifact.content.encode())
+            current_crc = zlib.crc32(content_to_verify.encode())
+            
+            detected_tampered = (original_crc != current_crc)
+            correct = (detected_tampered == artifact.tampered)
+            
+            verification_time = (time.time() - start_time) * 1000
+            
+            results.append(IntegrityTestResult(
+                framework="CRC32_Checksum",
+                artifact_id=artifact.artifact_id,
+                expected_tampered=artifact.tampered,
+                detected_tampered=detected_tampered,
+                correct=correct,
+                verification_time_ms=verification_time,
+                chain_valid=True,
+                source_node="local",
+                verification_node="local",
+                timestamp=datetime.now(timezone.utc).isoformat()
+            ))
+            
+            if (i + 1) % 20 == 0:
+                print(f"  Verified {i+1}/{len(self.artifacts)} artifacts")
+        
+        return results
+    
+    def run(self) -> Dict[str, Any]:
+        """Run complete Experiment B."""
+        print("\n" + "=" * 70)
+        print("EXPERIMENT B: Real Federated Artifact Integrity")
+        print("=" * 70)
+        
+        start_time = time.time()
+        
+        # Generate artifacts
+        print("\nGenerating test artifacts...")
+        self.artifacts = self._generate_artifacts()
+        
+        tampered_count = sum(1 for a in self.artifacts if a.tampered)
+        print(f"Generated {len(self.artifacts)} artifacts ({tampered_count} tampered)")
+        
+        # Register with cloud
+        self._register_artifacts()
+        
+        # Run all tests
+        zt_results = self.run_zt_aisdlc_test()
+        hash_results = self.run_simple_hash_baseline()
+        crc_results = self.run_checksum_baseline()
+        
+        self.results = zt_results + hash_results + crc_results
+        
+        # Calculate statistics
+        total_time = time.time() - start_time
+        
+        def calc_stats(results: List[IntegrityTestResult]) -> Dict[str, Any]:
+            if not results:
+                return {}
+            
+            total = len(results)
+            correct = sum(1 for r in results if r.correct)
+            
+            # True positives, false positives, etc.
+            tp = sum(1 for r in results if r.expected_tampered and r.detected_tampered)
+            tn = sum(1 for r in results if not r.expected_tampered and not r.detected_tampered)
+            fp = sum(1 for r in results if not r.expected_tampered and r.detected_tampered)
+            fn = sum(1 for r in results if r.expected_tampered and not r.detected_tampered)
+            
+            precision = tp / (tp + fp) if (tp + fp) > 0 else 0
+            recall = tp / (tp + fn) if (tp + fn) > 0 else 0
+            f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0
+            
+            verification_times = [r.verification_time_ms for r in results]
+            
+            return {
+                "total": total,
+                "correct": correct,
+                "accuracy": correct / total * 100,
+                "true_positives": tp,
+                "true_negatives": tn,
+                "false_positives": fp,
+                "false_negatives": fn,
+                "precision": precision * 100,
+                "recall": recall * 100,
+                "f1_score": f1,
+                "avg_verification_time_ms": sum(verification_times) / len(verification_times),
+                "min_verification_time_ms": min(verification_times),
+                "max_verification_time_ms": max(verification_times),
+            }
+        
+        framework_stats = {
+            "ZT-AISDLC": calc_stats(zt_results),
+            "Simple_Hash": calc_stats(hash_results),
+            "CRC32_Checksum": calc_stats(crc_results),
+        }
+        
+        # Print summary
+        print("\n" + "-" * 60)
+        print("EXPERIMENT B RESULTS (REAL MEASUREMENTS)")
+        print("-" * 60)
+        
+        for framework, stats in framework_stats.items():
+            print(f"\n{framework}:")
+            print(f"  Accuracy: {stats['accuracy']:.1f}%")
+            print(f"  Precision: {stats['precision']:.1f}%")
+            print(f"  Recall: {stats['recall']:.1f}%")
+            print(f"  F1 Score: {stats['f1_score']:.3f}")
+            print(f"  False Positives: {stats['false_positives']}")
+            print(f"  False Negatives: {stats['false_negatives']}")
+            print(f"  Avg Verification Time: {stats['avg_verification_time_ms']:.3f}ms")
+        
+        print(f"\nTotal experiment time: {total_time:.1f}s")
+        
+        return {
+            "experiment": "B",
+            "description": "Real Federated Artifact Integrity",
+            "config": {
+                "num_artifacts": self.config.num_artifacts,
+                "tamper_ratio": self.config.tamper_ratio,
+                "tamper_types": self.config.tamper_types,
+            },
+            "framework_stats": framework_stats,
+            "artifact_summary": {
+                "total": len(self.artifacts),
+                "tampered": tampered_count,
+                "clean": len(self.artifacts) - tampered_count,
+            },
+            "total_time_seconds": total_time,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+    
+    def close(self):
+        """Clean up resources."""
+        self.cloud_client.close()
+        for client in self.edge_clients.values():
+            client.close()
+
+
+if __name__ == "__main__":
+    config = ExperimentBConfig(
+        num_artifacts=50,  # Small test
+        tamper_ratio=0.3,
+    )
+    
+    experiment = RealExperimentB(config)
+    
+    try:
+        results = experiment.run()
+        
+        with open("experiment_b_real_results.json", "w") as f:
+            json.dump(results, f, indent=2)
+        
+        print(f"\nResults saved to experiment_b_real_results.json")
+    finally:
+        experiment.close()

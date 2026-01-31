@@ -902,16 +902,13 @@ ZT-AISDLC/
 │   ├── threat-taxonomy.yaml      # STRIDE + AI-specific threats
 │   └── mitigation-catalog.yaml   # Threat-control mappings
 │
-└── experiment/                   # Virtual Laboratory
+└── experiment_main/              # Main Experimental Laboratory
     ├── docker-compose.yml        # Multi-node orchestration
-    ├── config/                   # Configuration files
-    ├── data/                     # Real datasets
+    ├── framework/                # Framework loader & integration
+    ├── experiments/              # Real-world experiment implementations
+    ├── scripts/                  # Run & process scripts
     ├── results/                  # Experimental results
-    └── src/                      # Experiment code
-        ├── experiment_a_performance.py
-        ├── experiment_b_integrity.py
-        ├── experiment_c_threats.py
-        └── zt_gateway/           # ZT API Gateway implementation
+    └── configs/                  # Configuration files
 ```
 
 ### 6.3 Initialization Protocol

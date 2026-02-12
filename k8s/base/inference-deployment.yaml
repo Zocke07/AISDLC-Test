@@ -1,0 +1,125 @@
+# Inference Server Deployment — TorchServe
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inference-server
+  namespace: edge-node-1
+  labels:
+    app: inference-server
+    ztea.thesis/stage: inference
+    ztea.thesis/edge-node: "1"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: inference-server
+  template:
+    metadata:
+      labels:
+        app: inference-server
+    spec:
+      serviceAccountName: inference-server
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      - name: model-loader
+        image: harbor.ztea-thesis.local/ztea/model-loader:latest
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        command:
+        - /bin/sh
+        - -c
+        - |
+          # Download model from MLflow/MinIO
+          # Verify SHA256 hash against expected value
+          # Verify Cosign signature
+          echo "Downloading model..."
+          # Implementation in src/model_loader.py
+        volumeMounts:
+        - name: model-volume
+          mountPath: /models
+        - name: tmp
+          mountPath: /tmp
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "256Mi"
+          limits:
+            cpu: "500m"
+            memory: "512Mi"
+      containers:
+      - name: torchserve
+        image: harbor.ztea-thesis.local/ztea/inference:latest
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        ports:
+        - containerPort: 8080
+          name: inference
+          protocol: TCP
+        - containerPort: 8081
+          name: management
+          protocol: TCP
+        - containerPort: 8082
+          name: metrics
+          protocol: TCP
+        resources:
+          requests:
+            cpu: "500m"
+            memory: "1Gi"
+          limits:
+            cpu: "2"
+            memory: "2Gi"
+        volumeMounts:
+        - name: model-volume
+          mountPath: /models
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+        readinessProbe:
+          httpGet:
+            path: /ping
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /ping
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+      volumes:
+      - name: model-volume
+        emptyDir:
+          sizeLimit: 2Gi
+      - name: tmp
+        emptyDir:
+          sizeLimit: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inference-server
+  namespace: edge-node-1
+  labels:
+    app: inference-server
+spec:
+  selector:
+    app: inference-server
+  ports:
+  - name: inference
+    port: 8080
+    targetPort: 8080
+  - name: metrics
+    port: 8082
+    targetPort: 8082

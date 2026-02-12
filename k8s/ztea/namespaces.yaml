@@ -1,0 +1,84 @@
+# ZTEA Namespaces with PodSecurity labels
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cicd
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+    ztea.thesis/trust-zone: "cicd"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: training
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+    ztea.thesis/trust-zone: "training"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mlops
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+    ztea.thesis/trust-zone: "mlops"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: staging
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+    ztea.thesis/trust-zone: "staging"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: edge-node-1
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+    ztea.thesis/trust-zone: "edge"
+    ztea.thesis/edge-node-id: "1"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: edge-node-2
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+    ztea.thesis/trust-zone: "edge"
+    ztea.thesis/edge-node-id: "2"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: edge-node-3
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+    ztea.thesis/trust-zone: "edge"
+    ztea.thesis/edge-node-id: "3"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+    ztea.thesis/trust-zone: "monitoring"

@@ -1,0 +1,35 @@
+# Kubernetes Audit Policy — RequestResponse level for full auditability
+apiVersion: audit.k8s.io/v1
+kind: Policy
+rules:
+  # Log all requests to the API server at RequestResponse level
+  # This captures both the request and the response body
+  - level: RequestResponse
+    resources:
+    - group: ""
+      resources: ["pods", "services", "secrets", "configmaps", "serviceaccounts"]
+    - group: "apps"
+      resources: ["deployments", "replicasets", "daemonsets"]
+    - group: "batch"
+      resources: ["jobs", "cronjobs"]
+    - group: "rbac.authorization.k8s.io"
+      resources: ["roles", "rolebindings", "clusterroles", "clusterrolebindings"]
+    - group: "networking.k8s.io"
+      resources: ["networkpolicies"]
+
+  # Log namespace operations
+  - level: RequestResponse
+    resources:
+    - group: ""
+      resources: ["namespaces"]
+
+  # Log authentication/authorization events
+  - level: Metadata
+    nonResourceURLs:
+    - "/api*"
+    - "/version"
+
+  # Catch-all: log metadata for everything else
+  - level: Metadata
+    omitStages:
+    - "RequestReceived"

@@ -1,0 +1,59 @@
+# Falco Rules — Custom rules for ZTEA MLOps monitoring
+---
+# Detect unexpected outbound connections from training pods
+- rule: Training Pod Unexpected Egress
+  desc: Detect network connections from training pods to non-approved destinations
+  condition: >
+    evt.type in (connect) and
+    container and
+    k8s.ns.name = "training" and
+    not (fd.sip in ("10.0.0.0/8", "172.16.0.0/12"))
+  output: >
+    Unexpected egress from training pod
+    (pod=%k8s.pod.name ns=%k8s.ns.name connection=%fd.name)
+  priority: WARNING
+  tags: [ztea, training, network]
+
+# Detect file system writes in read-only containers
+- rule: Unexpected File Write in Inference Pod
+  desc: Detect writes to filesystem in inference containers (should be read-only)
+  condition: >
+    evt.type in (open, openat) and
+    evt.is_open_write = true and
+    container and
+    k8s.ns.name startswith "edge-node" and
+    not fd.name startswith "/tmp" and
+    not fd.name startswith "/proc"
+  output: >
+    Unexpected file write in inference pod
+    (pod=%k8s.pod.name ns=%k8s.ns.name file=%fd.name)
+  priority: ERROR
+  tags: [ztea, inference, filesystem]
+
+# Detect shell execution in any workload pod
+- rule: Shell Spawned in Workload Pod
+  desc: Detect shell execution in workload pods (potential compromise)
+  condition: >
+    spawned_process and
+    container and
+    proc.name in (bash, sh, zsh, dash) and
+    not k8s.ns.name in (kube-system, monitoring)
+  output: >
+    Shell spawned in workload pod
+    (pod=%k8s.pod.name ns=%k8s.ns.name process=%proc.cmdline user=%user.name)
+  priority: WARNING
+  tags: [ztea, shell, compromise]
+
+# Detect service account token read
+- rule: SA Token Read
+  desc: Detect process reading service account token
+  condition: >
+    open_read and
+    fd.name = "/var/run/secrets/kubernetes.io/serviceaccount/token" and
+    container and
+    not k8s.ns.name in (kube-system, spire-system)
+  output: >
+    Service account token read
+    (pod=%k8s.pod.name ns=%k8s.ns.name process=%proc.name)
+  priority: NOTICE
+  tags: [ztea, token, identity]

@@ -1,0 +1,75 @@
+# Training Job — PyTorch ResNet-18 on CIFAR-10 with GPU
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: training-cifar10-resnet18
+  namespace: training
+  labels:
+    app: training-job
+    ztea.thesis/stage: training
+spec:
+  activeDeadlineSeconds: 3600  # 1 hour max
+  backoffLimit: 2
+  template:
+    metadata:
+      labels:
+        app: training-job
+    spec:
+      serviceAccountName: training-job
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: trainer
+        image: harbor.ztea-thesis.local/ztea/training:latest  # Replace with digest in production
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        resources:
+          requests:
+            cpu: "2"
+            memory: "4Gi"
+            nvidia.com/gpu: "1"
+          limits:
+            cpu: "4"
+            memory: "8Gi"
+            nvidia.com/gpu: "1"
+        env:
+        - name: MLFLOW_TRACKING_URI
+          value: "http://mlflow.mlops.svc.cluster.local:5000"
+        - name: DATASET_PATH
+          value: "/data/cifar10"
+        - name: MODEL_OUTPUT_PATH
+          value: "/models/output"
+        - name: EPOCHS
+          value: "50"
+        - name: BATCH_SIZE
+          value: "128"
+        - name: LEARNING_RATE
+          value: "0.001"
+        volumeMounts:
+        - name: dataset
+          mountPath: /data
+          readOnly: true
+        - name: model-output
+          mountPath: /models
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: dataset
+        persistentVolumeClaim:
+          claimName: cifar10-dataset
+          readOnly: true
+      - name: model-output
+        persistentVolumeClaim:
+          claimName: model-artifacts
+      - name: tmp
+        emptyDir:
+          sizeLimit: 1Gi
+      restartPolicy: Never

@@ -1,0 +1,25 @@
+# DevSecOps Baseline — Namespace separation with basic security
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: devsecops-cicd
+  labels:
+    config: devsecops
+    pod-security.kubernetes.io/enforce: baseline
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: devsecops-training
+  labels:
+    config: devsecops
+    pod-security.kubernetes.io/enforce: baseline
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: devsecops-inference
+  labels:
+    config: devsecops
+    pod-security.kubernetes.io/enforce: baseline

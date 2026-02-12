@@ -1,0 +1,8 @@
+# Traditional MLOps — Flat namespace (no security controls)
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mlops-traditional
+  labels:
+    config: traditional

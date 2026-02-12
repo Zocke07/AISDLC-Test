@@ -1,0 +1,212 @@
+# OPA Gatekeeper Constraint Templates and Constraints for ZTEA
+---
+# ZT-IMG-001: Require images from approved registry
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: ztimageregistry
+spec:
+  crd:
+    spec:
+      names:
+        kind: ZTImageRegistry
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            registries:
+              type: array
+              items:
+                type: string
+  targets:
+  - target: admission.k8s.gatekeeper.sh
+    rego: |
+      package ztimageregistry
+
+      violation[{"msg": msg}] {
+        container := input.review.object.spec.containers[_]
+        not startswith(container.image, input.parameters.registries[_])
+        msg := sprintf("Container image '%v' is not from an approved registry. Approved: %v", [container.image, input.parameters.registries])
+      }
+
+      violation[{"msg": msg}] {
+        container := input.review.object.spec.initContainers[_]
+        not startswith(container.image, input.parameters.registries[_])
+        msg := sprintf("Init container image '%v' is not from an approved registry. Approved: %v", [container.image, input.parameters.registries])
+      }
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: ZTImageRegistry
+metadata:
+  name: zt-img-001-approved-registry
+spec:
+  match:
+    kinds:
+    - apiGroups: [""]
+      kinds: ["Pod"]
+    namespaces: ["training", "staging", "edge-node-1", "edge-node-2", "edge-node-3", "cicd"]
+  parameters:
+    registries:
+    - "harbor.ztea-thesis.local/"
+---
+# ZT-IMG-003: No latest tags
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: ztnolatestag
+spec:
+  crd:
+    spec:
+      names:
+        kind: ZTNoLatestTag
+  targets:
+  - target: admission.k8s.gatekeeper.sh
+    rego: |
+      package ztnolatestag
+
+      violation[{"msg": msg}] {
+        container := input.review.object.spec.containers[_]
+        endswith(container.image, ":latest")
+        msg := sprintf("Container image '%v' uses :latest tag. Use digest references.", [container.image])
+      }
+
+      violation[{"msg": msg}] {
+        container := input.review.object.spec.containers[_]
+        not contains(container.image, ":")
+        not contains(container.image, "@sha256:")
+        msg := sprintf("Container image '%v' has no tag or digest. Use digest references.", [container.image])
+      }
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: ZTNoLatestTag
+metadata:
+  name: zt-img-003-no-latest
+spec:
+  match:
+    kinds:
+    - apiGroups: [""]
+      kinds: ["Pod"]
+    namespaces: ["training", "staging", "edge-node-1", "edge-node-2", "edge-node-3"]
+---
+# ZT-SEC-001: No privileged containers
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: ztnoprivileged
+spec:
+  crd:
+    spec:
+      names:
+        kind: ZTNoPrivileged
+  targets:
+  - target: admission.k8s.gatekeeper.sh
+    rego: |
+      package ztnoprivileged
+
+      violation[{"msg": msg}] {
+        container := input.review.object.spec.containers[_]
+        container.securityContext.privileged == true
+        msg := sprintf("Privileged container '%v' is not allowed.", [container.name])
+      }
+
+      violation[{"msg": msg}] {
+        input.review.object.spec.hostPID == true
+        msg := "hostPID is not allowed."
+      }
+
+      violation[{"msg": msg}] {
+        input.review.object.spec.hostNetwork == true
+        msg := "hostNetwork is not allowed."
+      }
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: ZTNoPrivileged
+metadata:
+  name: zt-sec-001-no-privileged
+spec:
+  match:
+    kinds:
+    - apiGroups: [""]
+      kinds: ["Pod"]
+    excludedNamespaces: ["kube-system"]
+---
+# ZT-RES-001: Resource limits required
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: ztrequireresourcelimits
+spec:
+  crd:
+    spec:
+      names:
+        kind: ZTRequireResourceLimits
+  targets:
+  - target: admission.k8s.gatekeeper.sh
+    rego: |
+      package ztrequireresourcelimits
+
+      violation[{"msg": msg}] {
+        container := input.review.object.spec.containers[_]
+        not container.resources.limits.cpu
+        msg := sprintf("Container '%v' must have CPU limits.", [container.name])
+      }
+
+      violation[{"msg": msg}] {
+        container := input.review.object.spec.containers[_]
+        not container.resources.limits.memory
+        msg := sprintf("Container '%v' must have memory limits.", [container.name])
+      }
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: ZTRequireResourceLimits
+metadata:
+  name: zt-res-001-require-limits
+spec:
+  match:
+    kinds:
+    - apiGroups: [""]
+      kinds: ["Pod"]
+    excludedNamespaces: ["kube-system"]
+---
+# ZT-SEC-003: Disable SA token automount
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: ztdisableautomounttoken
+spec:
+  crd:
+    spec:
+      names:
+        kind: ZTDisableAutomountToken
+  targets:
+  - target: admission.k8s.gatekeeper.sh
+    rego: |
+      package ztdisableautomounttoken
+
+      violation[{"msg": msg}] {
+        input.review.object.spec.automountServiceAccountToken == true
+        msg := "automountServiceAccountToken must be false. Explicitly project tokens when needed."
+      }
+
+      violation[{"msg": msg}] {
+        not has_field(input.review.object.spec, "automountServiceAccountToken")
+        msg := "automountServiceAccountToken must be explicitly set to false."
+      }
+
+      has_field(obj, field) {
+        obj[field]
+      }
+      has_field(obj, field) {
+        obj[field] == false
+      }
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: ZTDisableAutomountToken
+metadata:
+  name: zt-sec-003-no-automount
+spec:
+  match:
+    kinds:
+    - apiGroups: [""]
+      kinds: ["Pod"]
+    excludedNamespaces: ["kube-system", "gatekeeper-system"]

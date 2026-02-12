@@ -1,0 +1,110 @@
+# SPIRE Server Configuration for ZTEA
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: spire-server-config
+  namespace: spire-system
+data:
+  server.conf: |
+    server {
+      bind_address = "0.0.0.0"
+      bind_port = "8081"
+      trust_domain = "ztea-thesis.local"
+      data_dir = "/run/spire/data"
+      log_level = "INFO"
+
+      ca_ttl = "24h"
+      default_x509_svid_ttl = "1h"
+
+      ca_subject {
+        country = ["US"]
+        organization = ["ZTEA Thesis"]
+        common_name = "ZTEA SPIRE CA"
+      }
+    }
+
+    plugins {
+      DataStore "sql" {
+        plugin_data {
+          database_type = "sqlite3"
+          connection_string = "/run/spire/data/datastore.sqlite3"
+        }
+      }
+
+      NodeAttestor "k8s_psat" {
+        plugin_data {
+          clusters = {
+            "ztea-thesis" = {
+              service_account_allow_list = [
+                "spire-system:spire-agent"
+              ]
+            }
+          }
+        }
+      }
+
+      KeyManager "memory" {
+        plugin_data = {}
+      }
+    }
+
+---
+# SPIRE Workload Registration Entries
+# These define which workloads get which SPIFFE IDs
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: spire-registration-entries
+  namespace: spire-system
+data:
+  entries.json: |
+    [
+      {
+        "spiffe_id": "spiffe://ztea-thesis.local/ns/training/sa/training-job",
+        "parent_id": "spiffe://ztea-thesis.local/spire/agent/k8s_psat/ztea-thesis",
+        "selectors": [
+          {"type": "k8s", "value": "ns:training"},
+          {"type": "k8s", "value": "sa:training-job"}
+        ]
+      },
+      {
+        "spiffe_id": "spiffe://ztea-thesis.local/ns/cicd/sa/tekton-pipeline",
+        "parent_id": "spiffe://ztea-thesis.local/spire/agent/k8s_psat/ztea-thesis",
+        "selectors": [
+          {"type": "k8s", "value": "ns:cicd"},
+          {"type": "k8s", "value": "sa:tekton-pipeline"}
+        ]
+      },
+      {
+        "spiffe_id": "spiffe://ztea-thesis.local/ns/edge-node-1/sa/inference-server",
+        "parent_id": "spiffe://ztea-thesis.local/spire/agent/k8s_psat/ztea-thesis",
+        "selectors": [
+          {"type": "k8s", "value": "ns:edge-node-1"},
+          {"type": "k8s", "value": "sa:inference-server"}
+        ]
+      },
+      {
+        "spiffe_id": "spiffe://ztea-thesis.local/ns/edge-node-2/sa/inference-server",
+        "parent_id": "spiffe://ztea-thesis.local/spire/agent/k8s_psat/ztea-thesis",
+        "selectors": [
+          {"type": "k8s", "value": "ns:edge-node-2"},
+          {"type": "k8s", "value": "sa:inference-server"}
+        ]
+      },
+      {
+        "spiffe_id": "spiffe://ztea-thesis.local/ns/edge-node-3/sa/inference-server",
+        "parent_id": "spiffe://ztea-thesis.local/spire/agent/k8s_psat/ztea-thesis",
+        "selectors": [
+          {"type": "k8s", "value": "ns:edge-node-3"},
+          {"type": "k8s", "value": "sa:inference-server"}
+        ]
+      },
+      {
+        "spiffe_id": "spiffe://ztea-thesis.local/ns/mlops/sa/mlflow",
+        "parent_id": "spiffe://ztea-thesis.local/spire/agent/k8s_psat/ztea-thesis",
+        "selectors": [
+          {"type": "k8s", "value": "ns:mlops"},
+          {"type": "k8s", "value": "sa:mlflow"}
+        ]
+      }
+    ]

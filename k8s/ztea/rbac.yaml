@@ -1,0 +1,160 @@
+# ZTEA RBAC — Fine-grained per-namespace service accounts and roles
+---
+# Training namespace
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: training-job
+  namespace: training
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: training-job-role
+  namespace: training
+rules:
+- apiGroups: [""]
+  resources: ["persistentvolumeclaims"]
+  verbs: ["get", "list"]
+- apiGroups: [""]
+  resources: ["configmaps"]
+  verbs: ["get", "list", "create", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: training-job-binding
+  namespace: training
+subjects:
+- kind: ServiceAccount
+  name: training-job
+  namespace: training
+roleRef:
+  kind: Role
+  name: training-job-role
+  apiGroup: rbac.authorization.k8s.io
+---
+# CI/CD namespace
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: tekton-pipeline
+  namespace: cicd
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: tekton-pipeline-role
+  namespace: cicd
+rules:
+- apiGroups: ["tekton.dev"]
+  resources: ["pipelineruns", "taskruns"]
+  verbs: ["get", "list", "create", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tekton-pipeline-binding
+  namespace: cicd
+subjects:
+- kind: ServiceAccount
+  name: tekton-pipeline
+  namespace: cicd
+roleRef:
+  kind: Role
+  name: tekton-pipeline-role
+  apiGroup: rbac.authorization.k8s.io
+---
+# Cross-namespace: CI/CD can create jobs in training
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cicd-training-access
+  namespace: training
+rules:
+- apiGroups: ["batch"]
+  resources: ["jobs"]
+  verbs: ["create", "get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cicd-training-binding
+  namespace: training
+subjects:
+- kind: ServiceAccount
+  name: tekton-pipeline
+  namespace: cicd
+roleRef:
+  kind: Role
+  name: cicd-training-access
+  apiGroup: rbac.authorization.k8s.io
+---
+# Staging namespace
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: staging-deployer
+  namespace: staging
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: staging-deployer-role
+  namespace: staging
+rules:
+- apiGroups: ["apps"]
+  resources: ["deployments"]
+  verbs: ["get", "list", "create", "update", "patch"]
+- apiGroups: [""]
+  resources: ["services"]
+  verbs: ["get", "list", "create", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: staging-deployer-binding
+  namespace: staging
+subjects:
+- kind: ServiceAccount
+  name: staging-deployer
+  namespace: staging
+roleRef:
+  kind: Role
+  name: staging-deployer-role
+  apiGroup: rbac.authorization.k8s.io
+---
+# Edge namespace — inference server (minimal permissions)
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: inference-server
+  namespace: edge-node-1
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: inference-server-role
+  namespace: edge-node-1
+rules:
+- apiGroups: [""]
+  resources: ["configmaps"]
+  verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: inference-server-binding
+  namespace: edge-node-1
+subjects:
+- kind: ServiceAccount
+  name: inference-server
+  namespace: edge-node-1
+roleRef:
+  kind: Role
+  name: inference-server-role
+  apiGroup: rbac.authorization.k8s.io

@@ -1,0 +1,54 @@
+# Node Registration Policy
+# Governs TB-2 (Edge Node boundary) and PEP-1 (Node Registration Gate)
+
+policy:
+  id: "POL-NODE-REG"
+  name: "Node Registration and Identity Policy"
+  version: "1.0.0"
+  enforcement: "mandatory"
+  trust_boundary: "TB-2"
+  enforcement_point: "PEP-1"
+
+rules:
+  registration:
+    - rule_id: "NR-001"
+      name: "Attestation Required"
+      description: "All nodes must provide attestation data at registration"
+      condition: "registration_request.attestation != null"
+      action_on_fail: "deny_registration"
+      log_level: "critical"
+
+    - rule_id: "NR-002"
+      name: "Registration Rate Limit"
+      description: "Maximum 2 new nodes per minute to prevent Sybil attacks"
+      condition: "registration_rate_per_minute <= 2"
+      action_on_fail: "deny_registration"
+      log_level: "warning"
+
+    - rule_id: "NR-003"
+      name: "Unique Identity"
+      description: "Node ID must not already exist in registry"
+      condition: "node_registry.contains(request.node_id) == false"
+      action_on_fail: "deny_registration"
+      log_level: "critical"
+
+  certificate:
+    - rule_id: "NR-004"
+      name: "Short-Lived Certificates"
+      description: "Node certificates valid for maximum experiment duration"
+      parameter: "max_certificate_ttl_hours: 24"
+
+    - rule_id: "NR-005"
+      name: "Revocation on Quarantine"
+      description: "Certificate revoked when node trust drops below quarantine threshold"
+      condition: "node.trust_score < trust_thresholds.quarantine"
+      action: "revoke_certificate"
+      log_level: "critical"
+
+  re_registration:
+    - rule_id: "NR-006"
+      name: "Re-Registration Requires Fresh Identity"
+      description: "Quarantined nodes must generate new keypair to re-register"
+      condition: "re_registration_request.keypair != previous_keypair"
+      action_on_fail: "deny_registration"
+      log_level: "critical"

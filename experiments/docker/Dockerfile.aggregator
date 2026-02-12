@@ -1,0 +1,49 @@
+# ZT-AI-SDLC Aggregation Server
+# GPU-enabled container for central aggregation on NVIDIA RTX 4000 Ada
+FROM nvidia/cuda:12.2.0-runtime-ubuntu22.04
+
+LABEL maintainer="ZT-AI-SDLC Research"
+LABEL description="Aggregation server with Zero-Trust validation pipeline"
+
+# System dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3.10 \
+    python3-pip \
+    python3.10-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set Python 3.10 as default
+RUN ln -sf /usr/bin/python3.10 /usr/bin/python
+
+WORKDIR /app
+
+# Install Python dependencies
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy framework code
+COPY policy_engine/ ./policy_engine/
+COPY trust_engine/ ./trust_engine/
+COPY identity/ ./identity/
+COPY federated/ ./federated/
+COPY experiments/ ./experiments/
+COPY traceability/ ./traceability/
+
+# Copy experiment configuration
+COPY experiments/configs/ ./configs/
+
+# Environment variables
+ENV PYTHONUNBUFFERED=1
+ENV ZT_ROLE=aggregator
+ENV ZT_TRUST_ALPHA=0.7
+ENV ZT_FULL_TRUST_THRESHOLD=0.8
+ENV ZT_RESTRICTED_TRUST_THRESHOLD=0.5
+ENV CUDA_VISIBLE_DEVICES=0
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
+    CMD python -c "import torch; assert torch.cuda.is_available()" || exit 1
+
+# Run aggregation server
+ENTRYPOINT ["python", "-m", "experiments.run_experiment"]
+CMD ["--config", "configs/experiment_zt.yaml", "--role", "aggregator"]

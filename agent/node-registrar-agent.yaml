@@ -1,0 +1,87 @@
+# Node Registrar Agent
+# New agent — no direct equivalent in original AISDLC
+
+agent:
+  agent_id: "node-registrar"
+  display_name: "Node Registrar"
+  description: "Manages edge node identity lifecycle: registration, certificate issuance, revocation, re-registration"
+
+identity:
+  keypair_algorithm: "Ed25519"
+  jwt_role: "registrar"
+  jwt_ttl_seconds: 3600
+
+role:
+  role_id: "registrar"
+  permissions:
+    - action: "issue_certificate"
+      resource: "certificate_authority"
+    - action: "revoke_certificate"
+      resource: "certificate_authority"
+    - action: "register_node"
+      resource: "node_registry"
+    - action: "deregister_node"
+      resource: "node_registry"
+    - action: "query_node_status"
+      resource: "node_registry"
+    - action: "read_trust_scores"
+      resource: "trust_store"
+    - action: "verify_attestation"
+      resource: "attestation_service"
+  denied_actions:
+    - action: "access_training_data"
+      resource: "node_data_partitions"
+      reason: "Registrar manages identity, not data"
+    - action: "modify_model"
+      resource: "model_store"
+      reason: "Model management belongs to orchestrator"
+    - action: "execute_aggregation"
+      resource: "aggregation_engine"
+      reason: "Not within registrar scope"
+
+core_principles:
+  - id: "ZT-REG-001"
+    name: "Verify Before Registering"
+    description: "No node registered without attestation verification"
+
+  - id: "ZT-REG-002"
+    name: "Revoke Immediately on Compromise"
+    description: "Compromised nodes must have certificates revoked within same round"
+
+  - id: "ZT-REG-003"
+    name: "Rate-Limited Registration"
+    description: "New node registration rate-limited to prevent Sybil attacks"
+
+  - id: "ZT-REG-004"
+    name: "Audit All Identity Events"
+    description: "Every certificate issuance, revocation, and registration logged immutably"
+
+registration_responsibilities:
+  node_onboarding:
+    - "Receive registration request with node attestation"
+    - "Verify attestation (Docker container properties, resource declaration)"
+    - "Issue short-lived X.509 certificate"
+    - "Initialize node trust score"
+    - "Register node in node registry"
+    - "Log registration event"
+
+  certificate_management:
+    - "Monitor certificate expiry"
+    - "Process renewal requests (re-attestation required)"
+    - "Revoke certificates on security auditor recommendation"
+    - "Maintain certificate revocation list"
+
+  node_deregistration:
+    - "Remove deregistered nodes from active registry"
+    - "Revoke associated certificates"
+    - "Archive node history for audit"
+
+trust:
+  initial_trust_score: 1.0
+  trust_decay_on_violation: 0.3
+
+policy_bindings:
+  - policy_file: "../policy_engine/policies/agent_authorization.yaml"
+    enforcement: "mandatory"
+  - policy_file: "../policy_engine/policies/node_registration.yaml"
+    enforcement: "mandatory"

@@ -1,0 +1,90 @@
+# Model Update Validation Policy
+# Governs TB-3 (Model Artifact boundary) and PEP-2/PEP-3
+
+policy:
+  id: "POL-UPDATE-VAL"
+  name: "Model Update Validation Policy"
+  version: "1.0.0"
+  enforcement: "mandatory"
+  trust_boundary: "TB-3"
+  enforcement_points: ["PEP-2", "PEP-3"]
+
+gates:
+  gate_1_identity:
+    rule_id: "UV-001"
+    name: "Submitter Identity Verification"
+    description: "Update must come from registered, non-revoked node"
+    checks:
+      - "node_id in active_node_registry"
+      - "node_certificate.is_valid()"
+      - "node_certificate.not_revoked()"
+    action_on_fail: "reject_update"
+    trust_impact: -0.3
+    log_level: "critical"
+
+  gate_2_freshness:
+    rule_id: "UV-002"
+    name: "Round Freshness Verification"
+    description: "Update must be for current round (prevents replay)"
+    checks:
+      - "update.round_nonce == current_round.nonce"
+      - "update.timestamp within current_round.time_window"
+    action_on_fail: "reject_update"
+    trust_impact: -0.4
+    log_level: "critical"
+
+  gate_3_signature:
+    rule_id: "UV-003"
+    name: "Cryptographic Signature Verification"
+    description: "Update must be signed by node's private key"
+    checks:
+      - "verify_signature(update.payload, update.signature, node.public_key)"
+      - "update.content_hash == sha256(update.payload)"
+    action_on_fail: "reject_update"
+    trust_impact: -0.5
+    log_level: "critical"
+
+  gate_4_statistical:
+    rule_id: "UV-004"
+    name: "Statistical Bounds Check"
+    description: "Update gradients must be within expected statistical bounds"
+    checks:
+      - "l2_norm(update.gradients) within [mu - 3*sigma, mu + 3*sigma]"
+      - "cosine_similarity(update.gradients, median_update) > cos_threshold"
+    parameters:
+      sigma_multiplier: 3.0
+      cosine_threshold: 0.1
+      norm_history_window: 10  # rounds of history for norm statistics
+    action_on_fail: "reject_update"
+    trust_impact: -0.2
+    log_level: "warning"
+
+  gate_5_consistency:
+    rule_id: "UV-005"
+    name: "Behavioral Consistency Check"
+    description: "Update must be consistent with node's historical behavior"
+    checks:
+      - "kl_divergence(update.gradient_distribution, node.historical_distribution) < kl_threshold"
+    parameters:
+      kl_threshold: 2.0
+      history_window: 5  # rounds of behavioral history
+    action_on_fail: "flag_for_review"
+    trust_impact: -0.15
+    log_level: "warning"
+
+  gate_6_poison:
+    rule_id: "UV-006"
+    name: "Poison Detection Check"
+    description: "Update checked against known poisoning patterns"
+    checks:
+      - "not matches_gradient_scaling_pattern(update)"
+      - "not matches_label_flip_signature(update)"
+      - "not matches_backdoor_pattern(update)"
+    action_on_fail: "reject_update"
+    trust_impact: -0.5
+    log_level: "critical"
+
+  pipeline_config:
+    fail_fast: true  # Stop at first failed gate
+    minimum_gates_passed: 6  # All gates must pass
+    log_all_gate_results: true

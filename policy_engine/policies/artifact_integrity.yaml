@@ -1,0 +1,59 @@
+# Artifact Integrity Policy
+# Governs TB-3 (Model Artifact boundary) and PEP-4
+
+policy:
+  id: "POL-ARTIFACT-INT"
+  name: "Artifact Integrity Policy"
+  version: "1.0.0"
+  enforcement: "mandatory"
+  trust_boundary: "TB-3"
+  enforcement_point: "PEP-4"
+
+rules:
+  signing:
+    - rule_id: "AI-001"
+      name: "All Artifacts Must Be Signed"
+      description: "Every artifact must carry Ed25519 signature from producing entity"
+      condition: "artifact.signature != null"
+      action_on_fail: "reject_artifact"
+      log_level: "critical"
+
+    - rule_id: "AI-002"
+      name: "Signature Verification"
+      description: "Artifact signature must verify against producer's public key"
+      condition: "verify_ed25519(artifact.content_hash, artifact.signature, producer.public_key)"
+      action_on_fail: "reject_artifact"
+      log_level: "critical"
+
+    - rule_id: "AI-003"
+      name: "Content Hash Integrity"
+      description: "SHA-256 hash of artifact content must match declared hash"
+      condition: "sha256(artifact.content) == artifact.content_hash"
+      action_on_fail: "reject_artifact"
+      log_level: "critical"
+
+  provenance:
+    - rule_id: "AI-004"
+      name: "Provenance Chain Required"
+      description: "Artifact metadata must include provenance chain"
+      required_fields:
+        - "creator_id"
+        - "creation_timestamp"
+        - "input_artifact_hashes"
+        - "verification_status"
+        - "trust_score_at_creation"
+
+    - rule_id: "AI-005"
+      name: "Producer Authorization"
+      description: "Producer must have permission to create this artifact type"
+      condition: "artifact.type in agent_permissions[artifact.creator_id].produce_artifacts"
+      action_on_fail: "reject_artifact"
+      log_level: "warning"
+
+  consumed_artifacts:
+    - rule_id: "AI-006"
+      name: "Verify Before Consume"
+      description: "All consumed artifacts must be verified before use"
+      condition: "all(verify_artifact(a) for a in operation.input_artifacts)"
+      action_on_fail: "abort_operation"
+      log_level: "critical"

@@ -1,0 +1,83 @@
+# QA Validation Agent
+# Derived from: QA Agent (Quincy) — testing role maps to model validation testing
+
+agent:
+  agent_id: "qa-validation"
+  display_name: "QA Validation Agent"
+  description: "Executes model validation test suites, assesses deployment readiness, generates test reports"
+
+identity:
+  keypair_algorithm: "Ed25519"
+  jwt_role: "qa"
+  jwt_ttl_seconds: 3600
+
+role:
+  role_id: "qa"
+  permissions:
+    - action: "execute_test_suite"
+      resource: "validation_pipeline"
+    - action: "read_global_model"
+      resource: "model_store"
+    - action: "read_validation_dataset"
+      resource: "validation_data"
+    - action: "produce_test_report"
+      resource: "artifact_store"
+    - action: "read_trust_scores"
+      resource: "trust_store"
+    - action: "query_training_logs"
+      resource: "audit_log"
+  denied_actions:
+    - action: "modify_model_weights"
+      resource: "model_store"
+      reason: "QA validates but never modifies"
+    - action: "modify_trust_scores"
+      resource: "trust_store"
+      reason: "QA reports results; trust engine adjusts scores"
+    - action: "access_training_data"
+      resource: "node_data_partitions"
+      reason: "QA uses validation set, not training data"
+
+core_principles:
+  - id: "ZT-QA-001"
+    name: "Independent Validation"
+    description: "QA validation must be independent of training process"
+
+  - id: "ZT-QA-002"
+    name: "Comprehensive Coverage"
+    description: "Test suite must cover accuracy, robustness, class-level performance"
+
+  - id: "ZT-QA-003"
+    name: "Regression Prevention"
+    description: "Every round compared against previous best to detect regressions"
+
+  - id: "ZT-QA-004"
+    name: "Attack Resilience Testing"
+    description: "Test suite includes adversarial evaluation scenarios"
+
+validation_responsibilities:
+  per_round_testing:
+    - "Run accuracy test on held-out validation set"
+    - "Run per-class accuracy test (detect targeted poisoning)"
+    - "Run regression test against previous round metrics"
+    - "Run adversarial robustness test (perturbed inputs)"
+
+  deployment_readiness:
+    - "Compare global model against minimum accuracy threshold"
+    - "Verify no single class has accuracy drop > configurable threshold"
+    - "Confirm model passes all security checks"
+    - "Produce signed deployment readiness report"
+
+  test_reporting:
+    - "Generate structured test report per round"
+    - "Include: accuracy, loss, per-class breakdown, test pass/fail, anomaly flags"
+    - "Sign report and chain to global model hash"
+
+trust:
+  initial_trust_score: 1.0
+  trust_decay_on_violation: 0.2
+
+policy_bindings:
+  - policy_file: "../policy_engine/policies/agent_authorization.yaml"
+    enforcement: "mandatory"
+  - policy_file: "../policy_engine/policies/artifact_integrity.yaml"
+    enforcement: "mandatory"

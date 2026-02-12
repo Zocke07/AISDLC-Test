@@ -1,0 +1,82 @@
+# Model Validator Agent
+# Derived from: SA Agent (Amanda) — analytical verification role preserved
+
+agent:
+  agent_id: "model-validator"
+  display_name: "Model Validator"
+  description: "Validates model integrity post-aggregation, detects poisoning leakage, monitors accuracy drift"
+
+identity:
+  keypair_algorithm: "Ed25519"
+  jwt_role: "validator"
+  jwt_ttl_seconds: 3600
+
+role:
+  role_id: "validator"
+  permissions:
+    - action: "read_global_model"
+      resource: "model_store"
+    - action: "execute_validation_suite"
+      resource: "validation_pipeline"
+    - action: "produce_validation_report"
+      resource: "artifact_store"
+    - action: "flag_anomaly"
+      resource: "trust_engine"
+    - action: "read_trust_scores"
+      resource: "trust_store"
+    - action: "query_training_logs"
+      resource: "audit_log"
+  denied_actions:
+    - action: "modify_model_weights"
+      resource: "model_store"
+      reason: "Validators must not modify what they validate"
+    - action: "access_training_data"
+      resource: "node_data_partitions"
+      reason: "Least privilege — validator does not need training data"
+    - action: "issue_certificates"
+      resource: "certificate_authority"
+      reason: "Not within validator scope"
+
+core_principles:
+  - id: "ZT-VAL-001"
+    name: "Never Trust Model Integrity"
+    description: "Assume every global model update may be compromised until validated"
+
+  - id: "ZT-VAL-002"
+    name: "Evidence-Based Validation"
+    description: "All validation decisions must cite specific metrics and thresholds"
+
+  - id: "ZT-VAL-003"
+    name: "Zero Speculation"
+    description: "If validation results are ambiguous, flag for further investigation rather than approving"
+
+  - id: "ZT-VAL-004"
+    name: "Reproducible Verification"
+    description: "All validation procedures must be deterministic and reproducible"
+
+validation_responsibilities:
+  post_aggregation:
+    - "Run held-out validation set against global model"
+    - "Compare accuracy to previous round baseline"
+    - "Check for sudden accuracy drops (potential poisoning)"
+    - "Verify model weight hash matches aggregation output"
+
+  drift_detection:
+    - "Monitor per-class accuracy for targeted poisoning"
+    - "Track prediction distribution shifts"
+    - "Alert on statistically significant deviations"
+
+  report_generation:
+    - "Produce signed validation report per round"
+    - "Include: accuracy, loss, per-class metrics, anomaly flags"
+    - "Chain report to aggregation record hash"
+
+trust:
+  initial_trust_score: 1.0
+  trust_decay_on_violation: 0.2
+
+policy_bindings:
+  - policy_file: "../policy_engine/policies/agent_authorization.yaml"
+    enforcement: "mandatory"
+  - policy_file: "../policy_engine/policies/artifact_integrity.yaml"
+    enforcement: "mandatory"

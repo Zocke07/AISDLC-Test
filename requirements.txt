@@ -1,0 +1,26 @@
+# ZT-AI-SDLC Framework Dependencies
+# Python 3.10+
+# GPU: NVIDIA RTX 4000 Ada (CUDA 12.x)
+
+# Core ML
+torch>=2.1.0
+torchvision>=0.16.0
+
+# Data handling
+numpy>=1.24.0
+pandas>=2.0.0
+
+# Configuration
+pyyaml>=6.0
+
+# Experiment management (optional but recommended)
+# mlflow>=2.8.0
+
+# Visualization (for analysis only, not runtime)
+# matplotlib>=3.7.0
+# seaborn>=0.12.0
+
+# Note: No scipy dependency. Statistical tests are implemented
+# in pure Python (experiments/metrics/analyzer.py) to minimize
+# the dependency footprint. For production use, consider adding:
+# scipy>=1.11.0

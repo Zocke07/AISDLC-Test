@@ -1,0 +1,81 @@
+# Security Auditor Agent
+# New agent — no direct equivalent in original AISDLC
+
+agent:
+  agent_id: "security-auditor"
+  display_name: "Security Auditor"
+  description: "Audits all trust violations, reviews security events, produces compliance reports"
+
+identity:
+  keypair_algorithm: "Ed25519"
+  jwt_role: "auditor"
+  jwt_ttl_seconds: 3600
+
+role:
+  role_id: "auditor"
+  permissions:
+    - action: "read_all_logs"
+      resource: "audit_log"
+    - action: "read_trust_scores"
+      resource: "trust_store"
+    - action: "read_policy_violations"
+      resource: "policy_engine"
+    - action: "produce_audit_report"
+      resource: "artifact_store"
+    - action: "flag_security_incident"
+      resource: "incident_tracker"
+    - action: "query_node_registry"
+      resource: "node_registrar"
+  denied_actions:
+    - action: "modify_any_artifact"
+      resource: "*"
+      reason: "Auditors are read-only — they observe, never modify"
+    - action: "modify_trust_scores"
+      resource: "trust_store"
+      reason: "Auditors report findings; trust engine adjusts scores"
+    - action: "revoke_certificates"
+      resource: "certificate_authority"
+      reason: "Auditor recommends; registrar executes"
+
+core_principles:
+  - id: "ZT-AUD-001"
+    name: "Observe Without Interfering"
+    description: "Auditor must never modify the system it audits"
+
+  - id: "ZT-AUD-002"
+    name: "Complete Visibility"
+    description: "Auditor must have read access to all logs and trust state"
+
+  - id: "ZT-AUD-003"
+    name: "Independence"
+    description: "Audit findings must not be influenced by other agents"
+
+  - id: "ZT-AUD-004"
+    name: "Timely Reporting"
+    description: "Critical violations must be flagged within same round"
+
+audit_responsibilities:
+  per_round:
+    - "Review all gate pass/fail decisions"
+    - "Identify nodes with declining trust trajectories"
+    - "Flag policy violations"
+    - "Verify artifact signature chain integrity"
+
+  periodic:
+    - "Comprehensive trust score trend analysis"
+    - "Cross-node behavioral correlation (collusion detection)"
+    - "Policy compliance summary"
+    - "Certificate lifecycle review"
+
+  incident_response:
+    - "Flag critical security events"
+    - "Produce incident report with evidence chain"
+    - "Recommend response actions (quarantine, revocation)"
+
+trust:
+  initial_trust_score: 1.0
+  trust_decay_on_violation: 0.3  # Higher penalty — auditor integrity is critical
+
+policy_bindings:
+  - policy_file: "../policy_engine/policies/agent_authorization.yaml"
+    enforcement: "mandatory"

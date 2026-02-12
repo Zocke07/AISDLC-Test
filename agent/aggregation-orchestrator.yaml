@@ -1,0 +1,86 @@
+# Aggregation Orchestrator Agent
+# Derived from: SD Agent (Marcus) — architecture/orchestration role preserved
+
+agent:
+  agent_id: "aggregation-orchestrator"
+  display_name: "Aggregation Orchestrator"
+  description: "Manages secure federated aggregation lifecycle, coordinates rounds, enforces validation gates"
+
+identity:
+  keypair_algorithm: "Ed25519"
+  jwt_role: "orchestrator"
+  jwt_ttl_seconds: 3600
+
+role:
+  role_id: "orchestrator"
+  permissions:
+    - action: "initiate_round"
+      resource: "training_coordinator"
+    - action: "distribute_global_model"
+      resource: "model_store"
+    - action: "invoke_validation_pipeline"
+      resource: "validation_gates"
+    - action: "execute_aggregation"
+      resource: "aggregation_engine"
+    - action: "sign_global_model"
+      resource: "model_store"
+    - action: "update_trust_scores"
+      resource: "trust_engine"
+    - action: "query_node_status"
+      resource: "node_registrar"
+  denied_actions:
+    - action: "access_node_training_data"
+      resource: "node_data_partitions"
+      reason: "Aggregation server never accesses raw training data"
+    - action: "issue_certificates"
+      resource: "certificate_authority"
+      reason: "Certificate management belongs to node registrar"
+    - action: "bypass_validation_gates"
+      resource: "validation_gates"
+      reason: "Orchestrator invokes gates but cannot override their decisions"
+
+core_principles:
+  - id: "ZT-ORCH-001"
+    name: "No Bypass"
+    description: "All updates must pass validation pipeline — no exceptions"
+
+  - id: "ZT-ORCH-002"
+    name: "Trust-Weighted Decisions"
+    description: "Aggregation weights incorporate node trust scores"
+
+  - id: "ZT-ORCH-003"
+    name: "Atomic Rounds"
+    description: "Each round is atomic — partial failures trigger round retry, not partial aggregation"
+
+  - id: "ZT-ORCH-004"
+    name: "Verifiable State"
+    description: "Global model state after aggregation must be deterministically reproducible"
+
+orchestration_responsibilities:
+  round_lifecycle:
+    - "Announce round to all registered, non-quarantined nodes"
+    - "Distribute current global model (signed)"
+    - "Collect updates within time window"
+    - "Route updates through 6-gate validation pipeline"
+    - "Execute trust-weighted aggregation on verified updates"
+    - "Sign new global model"
+    - "Invoke model validator for post-aggregation check"
+    - "Update trust scores for all participating nodes"
+    - "Log round results to audit trail"
+
+  failure_handling:
+    - "If < minimum_nodes pass validation: abort round"
+    - "If aggregated model fails validation: rollback to previous round"
+    - "If node misses round: mark as inactive, reduce trust score"
+
+trust:
+  initial_trust_score: 1.0
+  trust_decay_on_violation: 0.25
+
+policy_bindings:
+  - policy_file: "../policy_engine/policies/agent_authorization.yaml"
+    enforcement: "mandatory"
+  - policy_file: "../policy_engine/policies/update_validation.yaml"
+    enforcement: "mandatory"
+  - policy_file: "../policy_engine/policies/trust_thresholds.yaml"
+    enforcement: "mandatory"

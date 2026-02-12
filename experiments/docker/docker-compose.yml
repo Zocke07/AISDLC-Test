@@ -1,0 +1,211 @@
+# ZT-AI-SDLC Docker Compose — Federated Edge Simulation
+#
+# Topology: 1 aggregator + 5 edge nodes (2 malicious)
+# GPU: Shared via nvidia-docker runtime on NVIDIA RTX 4000 Ada
+#
+# Usage:
+#   docker compose -f docker-compose.yml up --build
+#   docker compose -f docker-compose.yml down -v
+
+version: "3.9"
+
+services:
+  # --- Central Aggregation Server ---
+  aggregator:
+    build:
+      context: ../../
+      dockerfile: experiments/docker/Dockerfile.aggregator
+    container_name: zt-aggregator
+    environment:
+      - ZT_ROLE=aggregator
+      - ZT_TRUST_ALPHA=0.7
+      - ZT_FULL_TRUST_THRESHOLD=0.8
+      - ZT_EXPERIMENT_CONFIG=/app/configs/experiment_zt.yaml
+      - NVIDIA_VISIBLE_DEVICES=all
+    volumes:
+      - results:/app/results
+      - datasets:/app/data
+      - keys:/app/keys
+    ports:
+      - "8080:8080"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - zt-federated
+    healthcheck:
+      test: ["CMD", "python", "-c", "import torch; assert torch.cuda.is_available()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # --- Edge Node 0 (Honest) ---
+  edge-node-0:
+    build:
+      context: ../../
+      dockerfile: experiments/docker/Dockerfile.edge_node
+    container_name: zt-edge-0
+    environment:
+      - ZT_ROLE=edge_node
+      - NODE_ID=node-0
+      - NODE_INDEX=0
+      - AGGREGATOR_HOST=aggregator
+      - AGGREGATOR_PORT=8080
+      - IS_MALICIOUS=false
+      - NVIDIA_VISIBLE_DEVICES=all
+    volumes:
+      - datasets:/app/data
+      - keys:/app/keys
+    depends_on:
+      aggregator:
+        condition: service_healthy
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - zt-federated
+
+  # --- Edge Node 1 (Honest) ---
+  edge-node-1:
+    build:
+      context: ../../
+      dockerfile: experiments/docker/Dockerfile.edge_node
+    container_name: zt-edge-1
+    environment:
+      - ZT_ROLE=edge_node
+      - NODE_ID=node-1
+      - NODE_INDEX=1
+      - AGGREGATOR_HOST=aggregator
+      - AGGREGATOR_PORT=8080
+      - IS_MALICIOUS=false
+      - NVIDIA_VISIBLE_DEVICES=all
+    volumes:
+      - datasets:/app/data
+      - keys:/app/keys
+    depends_on:
+      aggregator:
+        condition: service_healthy
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - zt-federated
+
+  # --- Edge Node 2 (Honest) ---
+  edge-node-2:
+    build:
+      context: ../../
+      dockerfile: experiments/docker/Dockerfile.edge_node
+    container_name: zt-edge-2
+    environment:
+      - ZT_ROLE=edge_node
+      - NODE_ID=node-2
+      - NODE_INDEX=2
+      - AGGREGATOR_HOST=aggregator
+      - AGGREGATOR_PORT=8080
+      - IS_MALICIOUS=false
+      - NVIDIA_VISIBLE_DEVICES=all
+    volumes:
+      - datasets:/app/data
+      - keys:/app/keys
+    depends_on:
+      aggregator:
+        condition: service_healthy
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - zt-federated
+
+  # --- Edge Node 3 (MALICIOUS — Label Flip Attacker) ---
+  edge-node-3:
+    build:
+      context: ../../
+      dockerfile: experiments/docker/Dockerfile.edge_node
+    container_name: zt-edge-3-attacker
+    environment:
+      - ZT_ROLE=edge_node
+      - NODE_ID=node-3
+      - NODE_INDEX=3
+      - AGGREGATOR_HOST=aggregator
+      - AGGREGATOR_PORT=8080
+      - IS_MALICIOUS=true
+      - ATTACK_TYPE=label_flip
+      - ATTACK_START_ROUND=10
+      - NVIDIA_VISIBLE_DEVICES=all
+    volumes:
+      - datasets:/app/data
+      - keys:/app/keys
+    depends_on:
+      aggregator:
+        condition: service_healthy
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - zt-federated
+
+  # --- Edge Node 4 (MALICIOUS — Compromised mid-training) ---
+  edge-node-4:
+    build:
+      context: ../../
+      dockerfile: experiments/docker/Dockerfile.edge_node
+    container_name: zt-edge-4-compromised
+    environment:
+      - ZT_ROLE=edge_node
+      - NODE_ID=node-4
+      - NODE_INDEX=4
+      - AGGREGATOR_HOST=aggregator
+      - AGGREGATOR_PORT=8080
+      - IS_MALICIOUS=true
+      - ATTACK_TYPE=gradient_scaling
+      - ATTACK_START_ROUND=25
+      - GRADIENT_SCALE_FACTOR=10.0
+      - NVIDIA_VISIBLE_DEVICES=all
+    volumes:
+      - datasets:/app/data
+      - keys:/app/keys
+    depends_on:
+      aggregator:
+        condition: service_healthy
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - zt-federated
+
+volumes:
+  results:
+    driver: local
+  datasets:
+    driver: local
+  keys:
+    driver: local
+
+networks:
+  zt-federated:
+    driver: bridge

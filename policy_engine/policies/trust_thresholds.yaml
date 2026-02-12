@@ -1,0 +1,68 @@
+# Trust Threshold Policy
+# Defines trust score thresholds and corresponding actions
+
+policy:
+  id: "POL-TRUST-THRESH"
+  name: "Trust Threshold Policy"
+  version: "1.0.0"
+  enforcement: "mandatory"
+
+trust_model:
+  algorithm: "exponential_moving_average"
+  formula: "T(t) = alpha * T(t-1) + (1-alpha) * V(t)"
+  parameters:
+    alpha: 0.7
+    initial_trust_score_node: 0.6
+    initial_trust_score_agent: 1.0
+
+thresholds:
+  full_participation:
+    min_score: 0.8
+    description: "Node participates without restrictions"
+    actions: []
+
+  restricted_participation:
+    min_score: 0.5
+    max_score: 0.8
+    description: "Node's updates undergo additional validation"
+    actions:
+      - "double_statistical_validation"
+      - "log_warning"
+      - "notify_security_auditor"
+
+  quarantine:
+    max_score: 0.5
+    description: "Node's updates rejected; must re-register to participate"
+    actions:
+      - "reject_all_updates"
+      - "revoke_certificate"
+      - "log_critical"
+      - "notify_security_auditor"
+      - "require_re_registration"
+
+verification_outcomes:
+  all_gates_passed:
+    score_contribution: 1.0
+  
+  statistical_gate_failed:
+    score_contribution: 0.0
+    additional_trust_penalty: 0.1
+
+  signature_failed:
+    score_contribution: 0.0
+    additional_trust_penalty: 0.3
+
+  identity_failed:
+    score_contribution: 0.0
+    additional_trust_penalty: 0.5
+
+  multiple_failures:
+    score_contribution: 0.0
+    additional_trust_penalty: 0.5
+    immediate_action: "quarantine"
+
+recovery:
+  re_registration_trust: 0.4
+  description: "Re-registered nodes start with lower trust than initial"
+  probation_rounds: 5
+  description_probation: "Extra validation during probation period"

@@ -1,0 +1,63 @@
+# Agent Authorization Policy
+# Governs TB-4 (Agent Identity boundary) and PEP-5
+
+policy:
+  id: "POL-AGENT-AUTH"
+  name: "Agent Authorization Policy"
+  version: "1.0.0"
+  enforcement: "mandatory"
+  trust_boundary: "TB-4"
+  enforcement_point: "PEP-5"
+
+rules:
+  authentication:
+    - rule_id: "AA-001"
+      name: "JWT Required"
+      description: "All agent actions require valid JWT"
+      condition: "request.jwt != null && jwt.verify(request.jwt, authority_public_key)"
+      action_on_fail: "deny_action"
+      log_level: "critical"
+
+    - rule_id: "AA-002"
+      name: "JWT Not Expired"
+      condition: "request.jwt.exp > current_time"
+      action_on_fail: "deny_action"
+      log_level: "warning"
+
+    - rule_id: "AA-003"
+      name: "Agent ID Match"
+      condition: "request.jwt.sub == request.agent_id"
+      action_on_fail: "deny_action"
+      log_level: "critical"
+
+  authorization:
+    - rule_id: "AA-004"
+      name: "Role-Based Action Check"
+      description: "Agent's role must permit the requested action"
+      condition: "request.action in agent_role_permissions[request.jwt.role]"
+      action_on_fail: "deny_action"
+      log_level: "warning"
+
+    - rule_id: "AA-005"
+      name: "Explicit Deny Override"
+      description: "Denied actions always override permissions"
+      condition: "request.action not in agent_denied_actions[request.agent_id]"
+      action_on_fail: "deny_action"
+      log_level: "critical"
+
+    - rule_id: "AA-006"
+      name: "Trust Score Minimum"
+      description: "Agent must have minimum trust score to operate"
+      condition: "agent.trust_score >= agent_schema.minimum_trust_for_operation"
+      action_on_fail: "suspend_agent"
+      log_level: "critical"
+
+  known_agents:
+    whitelist:
+      - "model-validator"
+      - "security-auditor"
+      - "aggregation-orchestrator"
+      - "node-registrar"
+      - "qa-validation"
+    unknown_agent_action: "deny_all"
+    log_level: "critical"

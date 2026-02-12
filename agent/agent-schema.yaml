@@ -1,0 +1,81 @@
+# ZT-AI-SDLC Agent Identity and Policy Schema
+# All agents must conform to this schema
+
+agent_schema:
+  version: "1.0.0"
+  description: "Canonical schema for ZT-AI-SDLC identity-aware agents"
+
+  identity:
+    agent_id:
+      type: string
+      description: "Unique agent identifier (e.g., 'model-validator')"
+      required: true
+
+    display_name:
+      type: string
+      description: "Human-readable agent name"
+      required: true
+
+    keypair:
+      algorithm: "Ed25519"
+      description: "Agent signing keypair for artifact authentication"
+      public_key_format: "base64"
+      private_key_storage: "encrypted_keystore"
+
+    jwt_claims:
+      iss: "zt-ai-sdlc-authority"
+      sub: "{agent_id}"
+      role: "{role_id}"
+      permitted_actions: ["list of allowed action strings"]
+      exp: "configurable TTL (default: 3600s)"
+
+  role:
+    role_id:
+      type: string
+      description: "RBAC role identifier"
+      required: true
+
+    permissions:
+      type: array
+      items:
+        action: string       # e.g., "validate_model", "issue_certificate"
+        resource: string     # e.g., "global_model", "node_registry"
+        conditions: object   # Optional conditions (trust_score_min, time_window)
+
+    denied_actions:
+      type: array
+      description: "Explicitly denied actions (overrides any inherited permission)"
+
+  trust:
+    initial_trust_score:
+      type: float
+      default: 1.0
+      description: "Agents start with full trust (system-level actors)"
+
+    trust_decay_on_violation:
+      type: float
+      default: 0.2
+      description: "Trust reduction per policy violation"
+
+    minimum_trust_for_operation:
+      type: float
+      default: 0.5
+      description: "Below this threshold, agent is suspended"
+
+  audit:
+    log_all_actions: true
+    log_format:
+      timestamp: "ISO-8601"
+      agent_id: string
+      action: string
+      resource: string
+      decision: "allow | deny"
+      trust_score_at_time: float
+      artifact_hash: "SHA-256 (if artifact produced)"
+
+  policy_bindings:
+    type: array
+    description: "List of policy files that govern this agent"
+    items:
+      policy_file: string   # Path to policy YAML
+      enforcement: "mandatory | advisory"

@@ -1,0 +1,175 @@
+# Baseline Docker Compose — Standard FedAvg WITHOUT Zero-Trust
+#
+# IDENTICAL topology to ZT experiment for fair comparison:
+# 1 aggregator + 5 edge nodes (2 malicious)
+#
+# Usage:
+#   docker compose -f baseline/docker-compose.baseline.yml up --build
+
+version: "3.9"
+
+services:
+  baseline-aggregator:
+    build:
+      context: ../
+      dockerfile: experiments/docker/Dockerfile.aggregator
+    container_name: baseline-aggregator
+    environment:
+      - ZT_ROLE=aggregator
+      - ZT_EXPERIMENT_CONFIG=/app/configs/experiment_baseline.yaml
+      - NVIDIA_VISIBLE_DEVICES=all
+    volumes:
+      - results:/app/results
+      - datasets:/app/data
+    ports:
+      - "8081:8080"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - baseline-federated
+    command: ["--config", "configs/experiment_baseline.yaml", "--role", "aggregator"]
+
+  baseline-edge-0:
+    build:
+      context: ../
+      dockerfile: experiments/docker/Dockerfile.edge_node
+    container_name: baseline-edge-0
+    environment:
+      - NODE_ID=node-0
+      - NODE_INDEX=0
+      - AGGREGATOR_HOST=baseline-aggregator
+      - IS_MALICIOUS=false
+      - NVIDIA_VISIBLE_DEVICES=all
+    volumes:
+      - datasets:/app/data
+    depends_on:
+      - baseline-aggregator
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - baseline-federated
+
+  baseline-edge-1:
+    build:
+      context: ../
+      dockerfile: experiments/docker/Dockerfile.edge_node
+    container_name: baseline-edge-1
+    environment:
+      - NODE_ID=node-1
+      - NODE_INDEX=1
+      - AGGREGATOR_HOST=baseline-aggregator
+      - IS_MALICIOUS=false
+      - NVIDIA_VISIBLE_DEVICES=all
+    volumes:
+      - datasets:/app/data
+    depends_on:
+      - baseline-aggregator
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - baseline-federated
+
+  baseline-edge-2:
+    build:
+      context: ../
+      dockerfile: experiments/docker/Dockerfile.edge_node
+    container_name: baseline-edge-2
+    environment:
+      - NODE_ID=node-2
+      - NODE_INDEX=2
+      - AGGREGATOR_HOST=baseline-aggregator
+      - IS_MALICIOUS=false
+      - NVIDIA_VISIBLE_DEVICES=all
+    volumes:
+      - datasets:/app/data
+    depends_on:
+      - baseline-aggregator
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - baseline-federated
+
+  baseline-edge-3:
+    build:
+      context: ../
+      dockerfile: experiments/docker/Dockerfile.edge_node
+    container_name: baseline-edge-3-attacker
+    environment:
+      - NODE_ID=node-3
+      - NODE_INDEX=3
+      - AGGREGATOR_HOST=baseline-aggregator
+      - IS_MALICIOUS=true
+      - ATTACK_TYPE=label_flip
+      - ATTACK_START_ROUND=10
+      - NVIDIA_VISIBLE_DEVICES=all
+    volumes:
+      - datasets:/app/data
+    depends_on:
+      - baseline-aggregator
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - baseline-federated
+
+  baseline-edge-4:
+    build:
+      context: ../
+      dockerfile: experiments/docker/Dockerfile.edge_node
+    container_name: baseline-edge-4-compromised
+    environment:
+      - NODE_ID=node-4
+      - NODE_INDEX=4
+      - AGGREGATOR_HOST=baseline-aggregator
+      - IS_MALICIOUS=true
+      - ATTACK_TYPE=gradient_scaling
+      - ATTACK_START_ROUND=25
+      - GRADIENT_SCALE_FACTOR=10.0
+      - NVIDIA_VISIBLE_DEVICES=all
+    volumes:
+      - datasets:/app/data
+    depends_on:
+      - baseline-aggregator
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - baseline-federated
+
+volumes:
+  results:
+    driver: local
+  datasets:
+    driver: local
+
+networks:
+  baseline-federated:
+    driver: bridge

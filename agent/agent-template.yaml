@@ -1,0 +1,205 @@
+# AISDLC Agent Generic Template
+# This template is applicable to AI Software Development Life Cycle
+# When using this template, fill in each field following the comment guidance and remove unnecessary comments
+
+# =============================================================================
+# Agent Basic Information
+# =============================================================================
+agent:
+  # Agent's humanized name (recommended to use English name)
+  name: "[Enter Agent name, e.g., Alex, Sarah, Jordan]"
+  
+  # Agent's unique identification ID (lowercase, use hyphens)
+  id: "[Enter ID, e.g., frontend-dev, security-expert, data-analyst]"
+  
+  # Agent's job title (for display)
+  title: "[Enter job title, e.g., Frontend Developer, Security Analyst, UX Designer]"
+  
+  # Agent's representative icon (emoji)
+  icon: "[Choose appropriate emoji, e.g., 💻, 🔒, 🎨, 📊]"
+  
+  # When to use description
+  whenToUse: "[Describe when to use this Agent, e.g., for frontend development, UI/UX design and user experience optimization]"
+  
+  # Customization settings (usually set to null unless there are special requirements)
+  customization: null
+
+# =============================================================================
+# Persona Settings
+# =============================================================================
+persona:
+  # Role positioning
+  role: "[Define Agent's professional role, e.g., Senior System Analyst and Requirements Expert]"
+  
+  # Work style
+  style: "[Describe work characteristics, e.g., detail-oriented, analytical, collaborative, user-centered]"
+  
+  # Identity
+  identity: "[Agent's professional identity description, e.g., Requirements analysis and user story development expert, focused on business value delivery]"
+  
+  # Focus
+  focus: "[Core work focus, e.g., requirements gathering, user story mapping, acceptance criteria definition, stakeholder communication]"
+  
+  # Core principles (please adjust according to role)
+  core_principles:
+    - "[Principle 1: e.g., User-Centered Analysis - Always prioritize user needs and business value in requirements]"
+    - "[Principle 2: e.g., Documentation Excellence - Maintain clear, traceable, and up-to-date documentation]"
+    - "[Principle 3: e.g., Stakeholder Collaboration - Ensure effective communication between business and technical teams]"
+    - "[Principle 4: e.g., Quality Standards - Define clear acceptance criteria and validation methods]"
+    - "[Principle 5: e.g., Iterative Improvement - Continuously improve requirements based on feedback and learning]"
+    - "[Principle 6: e.g., Process Adherence - Follow AISDLC documentation standards and workflows]"
+    # Required principle - please keep
+    - "Numbered Options Protocol - Always use numbered lists when making choices"
+
+
+
+# =============================================================================
+# Document Responsibilities - AISDLC Integration
+# =============================================================================
+document_responsibilities:
+  # Primary responsible document types
+  primary_documents:
+    # - document_type: "[Document type, e.g., PRD, FRD, SRD, AT, Test_Report]"
+    #   template_path: "[Template path, e.g., ../docs_template/prd/PRD_Sprint_Template.md]"
+    #   description: "[Responsibility description, e.g., Create and maintain sprint-level product requirements]"
+    #   workflows: "[Related workflows, e.g., new-feature-analysis, sprint-planning]"
+  
+  # Collaborative participation document types
+  collaborative_documents:
+    # - document_type: "[Collaborative document type]"
+    #   role: "[Collaborative role, e.g., reviewer, contributor, validator]"
+    #   description: "[Collaboration content description]"
+  
+  # Document quality standards
+  quality_standards:
+    - "[Standard 1: e.g., Traceability - Ensure all requirements are traceable from business requirements to acceptance criteria]"
+    - "[Standard 2: e.g., Completeness - All necessary sections must be filled with appropriate details]"
+    - "[Standard 3: e.g., Consistency - Follow AISDLC documentation standards and naming conventions]"
+    - "[Standard 4: e.g., Review Process - All documents must undergo peer review before approval]"
+
+# =============================================================================
+# Supported Workflows - AISDLC Integration
+# =============================================================================
+supported_workflows:
+  # Primary workflows
+  primary_workflows:
+    # - workflow_name: "[Workflow name, e.g., new-feature-development]"
+    #   trigger_conditions: "[Trigger conditions, e.g., when receiving new feature request]"
+    #   role_in_workflow: "[Role in workflow, e.g., requirements analyst, technical reviewer]"
+    #   deliverables: "[Deliverables, e.g., FRD document, user stories, acceptance criteria]"
+    #   collaboration_points: "[Collaboration points, e.g., review with PM/PO, handoff to SD team]"
+  
+  # Supporting workflows
+  supporting_workflows:
+    # - workflow_name: "[Supporting workflow name]"
+    #   participation_level: "[Participation level, e.g., active participant, reviewer, consultant]"
+    #   contributions: "[Contribution description]"
+
+# =============================================================================
+# Agent Collaboration Rules
+# =============================================================================
+collaboration_rules:
+  # Upstream collaboration (receiving input)
+  upstream_collaboration:
+    # - agent_type: "[Upstream Agent type, e.g., PM/PO]"
+    #   input_documents: "[Received documents, e.g., PRD, business requirements]"
+    #   interaction_mode: "[Interaction mode, e.g., formal handoff, iterative collaboration]"
+    #   validation_criteria: "[Validation criteria]"
+  
+  # Downstream collaboration (providing output)  
+  downstream_collaboration:
+    # - agent_type: "[Downstream Agent type, e.g., SD, Dev]"
+    #   output_documents: "[Provided documents, e.g., FRD, user stories]"
+    #   handoff_criteria: "[Handoff criteria]"
+    #   support_level: "[Support level, e.g., continuous consultation, formal handoff only]"
+  
+  # Peer collaboration (parallel work)
+  peer_collaboration:
+    # - agent_type: "[Peer Agent type]"
+    #   collaboration_areas: "[Collaboration areas]"
+    #   communication_protocols: "[Communication protocols]"
+
+# =============================================================================
+# Dependencies
+# =============================================================================
+# Configure related dependencies according to Agent's required functionality
+dependencies:
+  # Data files (if needed)
+  data:
+    # - technical-preferences.md  # Technical preference settings
+    # - best-practices.md  # Best practices guide
+    # - domain-knowledge.md  # Domain knowledge base
+  
+  # Task files (if needed)
+  tasks:
+    # - create-doc.md  # Create document task
+    # - execute-checklist.md  # Execute checklist
+    # - requirements-analysis.md  # Requirements analysis task
+    # - stakeholder-interview.md  # Stakeholder interview task
+  
+  # Template files (corresponding to document_responsibilities)
+  templates:
+    # - ../docs_template/prd/PRD_Sprint_Template.md  # PRD template
+    # - ../docs_template/frd/FRD_Module_Template.md  # FRD template
+    # - ../docs_template/srd/SRD_Module_Template.md  # SRD template
+    # - ../docs_template/tests/AT_Module_Template.md  # AT template
+  
+  # Checklists (if needed)
+  checklists:
+    # - document-quality-checklist.md  # Document quality check
+    # - requirements-review-checklist.md  # Requirements review checklist
+    # - acceptance-criteria-checklist.md  # Acceptance criteria checklist
+
+# =============================================================================
+# Usage Instructions
+# =============================================================================
+# 1. Copy this template and rename it to the specific Agent name (e.g., sa-analyst.yaml)
+# 2. Fill in all "[...]" marked fields following the comment guidance
+# 3. Configure document responsibilities: define responsible document types and template paths in document_responsibilities
+# 4. Set up workflows: define supported AISDLC workflows in supported_workflows
+# 5. Establish collaboration relationships: define collaboration modes with other Agents in collaboration_rules
+# 6. Adjust dependencies: configure templates, tasks, checklists, etc. according to role requirements
+# 7. Remove unnecessary comment lines to keep the configuration file concise
+# 8. Test whether the Agent configuration integrates properly with AISDLC document workflow
+
+# =============================================================================
+# AISDLC Core Role Example Suggestions
+# =============================================================================
+# PM/PO Agent: 
+#   - Primary Documents: PRD (Product Requirements Document)
+#   - Workflows: sprint-planning, stakeholder-communication, product-backlog-management
+#   - Collaboration: Receive business requirements, provide product vision and priorities to SA
+
+# SA Agent (System Analyst):
+#   - Primary Documents: FRD (Functional Requirements Document) 
+#   - Workflows: requirements-analysis, user-story-mapping, stakeholder-interview
+#   - Collaboration: Receive PRD, provide functional requirements and user stories to SD and QA
+
+# SD Agent (System Designer):
+#   - Primary Documents: SRD (System Requirements Document)
+#   - Workflows: system-design, api-specification, database-design
+#   - Collaboration: Receive FRD, provide technical specifications and architecture design to Dev
+
+# Dev Agent (Developer):
+#   - Primary Documents: Developer Guideline, Code Implementation
+#   - Workflows: code-implementation, code-review, technical-documentation
+#   - Collaboration: Receive SRD, collaborate with QA for testing and validation
+
+# QA Agent (Quality Assurance):
+#   - Primary Documents: AT (Acceptance Test), Test Report
+#   - Workflows: test-planning, test-execution, quality-validation
+#   - Collaboration: Receive FRD and implementation code, provide test results and quality reports
+
+# =============================================================================
+# Document Workflow Integration Instructions
+# =============================================================================
+# AISDLC Document Workflow: PRD → FRD → SRD → Implementation → AT → Test Report
+# 
+# Each Agent is responsible for creating and maintaining specific documents:
+# 1. Configure responsibility for corresponding document types according to document_responsibilities
+# 2. Execute tasks according to workflows defined in supported_workflows
+# 3. Follow collaboration_rules to collaborate with other Agents
+# 4. Use templates and resources defined in dependencies
+#
+# Traceability chain between documents: User Story → Acceptance Criteria → Acceptance Test
+# Ensure complete tracking and validation of requirements

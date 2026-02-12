@@ -1,0 +1,78 @@
+---
+description: Styling System Specification Template
+globs:
+alwaysApply: false
+---
+
+# Styling System
+
+This application uses [CSS Framework] for styling.
+
+## Main Style Files
+
+- `[Global Style File]` - Global CSS styles
+- `[Style Config File]` - [CSS Framework] configuration
+
+## Styling Patterns
+
+- Use `[Style Attribute]` attribute to apply [CSS Framework] classes
+- Use `[Style Utility1]` and `[Style Utility2]` for conditional class name composition
+- Use `[Config File]` for UI component style configuration
+
+## Component Styles
+
+UI component styles are based on [UI Framework], located in the `[Component Style Directory]` directory.
+
+## Theme System (If Applicable)
+
+- **Theme Configuration**: [Theme Configuration Description]
+- **Dark Mode**: [Dark Mode Support Description]
+- **Theme Switching**: [Theme Switching Mechanism Description]
+
+## Responsive Design
+
+- **Breakpoint Settings**: [Responsive Breakpoint Description]
+- **Mobile First**: [Mobile First Strategy Description]
+- **Adaptation Strategy**: [Different Screen Size Adaptation Description]
+
+## Style Organization
+
+### Style File Structure
+
+```
+[Style Directory]/
+├── [Global Styles]              # Global style definitions
+├── [Component Style Directory]/         # Component-specific styles
+├── [Utility Style Directory]/         # Utility class styles
+└── [Theme Style Directory]/         # Theme-related styles
+```
+
+### Naming Conventions
+
+- **Class Naming**: Use [Naming Format] format
+- **Variable Naming**: Use [Variable Naming Format] format
+- **Component Styles**: Follow [Component Style Naming Rules]
+
+## Styling Best Practices
+
+1. **Consistency**: Maintain visual consistency throughout the application
+2. **Maintainability**: Use modular style structure
+3. **Performance**: Avoid unnecessary style duplication and conflicts
+4. **Readability**: Use semantic class names and comments
+
+## Custom Styles
+
+### Extending Base Styles
+
+```[Style Language]
+/* Custom style example */
+.[Custom Class Name] {
+  [Style Property]: [Style Value];
+}
+```
+
+### Component-Specific Styles
+
+- Component-specific styles should be placed in the same directory as the component
+- Use [Style Modularization Solution] to avoid style conflicts
+- Follow [Style Scoping Rules]

@@ -93,10 +93,12 @@ initialization_phase_2:
       name: "Initialize Trust Scores"
       description: "Set initial trust scores for all subjects"
       actions:
-        - "Set initial trust score to 0.5 (neutral)"
+        - "Set initial trust score to 0.0 (zero trust — no implicit trust)"
+        - "Subjects must complete attestation (MFA, certificate, HSM) to earn trust"
         - "Record trust score initialization in audit log"
       success_criteria:
-        - "Trust scores are queryable"
+        - "All trust scores initialized to 0.0"
+        - "Trust escalation path verified (attestation raises score)"
         - "Trust score history is recorded"
 ```
 

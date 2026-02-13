@@ -16,10 +16,12 @@
 | Document | Purpose | Audience |
 |----------|---------|----------|
 | **[README.md](README.md)** (this file) | Framework overview & technical architecture | Developers, researchers |
+| **[THESIS_PROPOSAL_EVALUATION.md](THESIS_PROPOSAL_EVALUATION.md)** | Thesis proposal — motivation, research questions, scope | Thesis advisor |
 | **[VIRTUAL_LAB_RESEARCH_PLAN.md](VIRTUAL_LAB_RESEARCH_PLAN.md)** | 18-week thesis research methodology (virtual laboratory) | Thesis committee, researchers |
 | **[QUICKSTART_VIRTUAL_LAB.md](QUICKSTART_VIRTUAL_LAB.md)** | Setup guide for GPU-based virtual lab (RTX 4000 Ada) | Implementation engineers |
 | **[GUIDE.md](GUIDE.md)** | Beginner-friendly usage guide | New users |
 | **[ZT-AISDLC_INIT.md](ZT-AISDLC_INIT.md)** | Framework initialization protocol | System administrators |
+| **[experiment_main/README.md](experiment_main/README.md)** | Experiment setup, execution, and thesis data preparation | Researchers |
 
 **For Thesis Research**: Start with [VIRTUAL_LAB_RESEARCH_PLAN.md](VIRTUAL_LAB_RESEARCH_PLAN.md), then follow [QUICKSTART_VIRTUAL_LAB.md](QUICKSTART_VIRTUAL_LAB.md) for implementation.
 

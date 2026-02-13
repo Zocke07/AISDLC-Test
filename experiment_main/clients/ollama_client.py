@@ -35,7 +35,7 @@ class OllamaClient:
     def __init__(
         self,
         ollama_url: str = "http://localhost:11434",
-        default_model: str = "phi3:mini",
+        default_model: str = "phi3:mini",  # Microsoft Phi-3 Mini (3.8B) for thesis-quality results
         timeout: float = 120.0
     ):
         self.ollama_url = ollama_url.rstrip("/")

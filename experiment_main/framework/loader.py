@@ -251,7 +251,7 @@ class APIEndpointSecurity:
     
     # Authorization requirements
     required_capabilities: List[str] = field(default_factory=list)
-    minimum_trust_score: float = 0.5
+    minimum_trust_score: float = 0.5  # Access threshold (NOT initial score; subjects start at 0.0)
     
     # Rate limiting
     rate_limit_enabled: bool = True
@@ -270,7 +270,7 @@ class APISecuritySchema:
     
     # Default security settings
     default_auth_methods: List[str] = field(default_factory=list)
-    default_min_trust_score: float = 0.5
+    default_min_trust_score: float = 0.5  # Access threshold (NOT initial score; subjects start at 0.0)
     
     # Endpoint specifications
     endpoints: List[APIEndpointSecurity] = field(default_factory=list)

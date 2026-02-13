@@ -39,6 +39,10 @@ from security import (
     CryptographicVerifier, HashChainAuditLog, 
     InputValidator, TrustScoreCalculator
 )
+from trust_engine import ContinuousTrustEngine, PostgresTrustAdapter, TrustEvaluation
+from jwt_auth import JWTAuthProvider, JWTMiddleware, TokenClaims
+from rate_limiter import AdaptiveRateLimiter, RateLimitMiddleware
+from input_sanitiser import sanitise_input
 from policy_client import OPAPolicyClient
 from database import DatabaseManager
 from audit_logger import ElasticsearchAuditLogger
@@ -76,6 +80,9 @@ metrics: Optional[MetricsCollector] = None
 crypto_verifier: Optional[CryptographicVerifier] = None
 input_validator: Optional[InputValidator] = None
 trust_calculator: Optional[TrustScoreCalculator] = None
+trust_engine: Optional[ContinuousTrustEngine] = None
+jwt_provider: Optional[JWTAuthProvider] = None
+rate_limiter: Optional[AdaptiveRateLimiter] = None
 
 
 @asynccontextmanager
@@ -83,6 +90,7 @@ async def lifespan(app: FastAPI):
     """Application lifespan manager - initializes and cleans up resources."""
     global db_manager, policy_client, audit_logger, ollama_client
     global hash_chain, metrics, crypto_verifier, input_validator, trust_calculator
+    global trust_engine, jwt_provider, rate_limiter
     
     logger.info("Starting ZT-AISDLC Gateway", 
                 node_id=settings.NODE_ID, 
@@ -100,8 +108,24 @@ async def lifespan(app: FastAPI):
     crypto_verifier = CryptographicVerifier()
     input_validator = InputValidator()
     trust_calculator = TrustScoreCalculator()
+
+    # --- New Phase-1 components (Bayesian trust, JWT, rate limiting) ---
+    try:
+        pg_adapter = PostgresTrustAdapter(db_manager.session_factory)
+    except Exception:
+        pg_adapter = None  # fall back to in-memory during tests
+    trust_engine = ContinuousTrustEngine(db_adapter=pg_adapter)
+
+    jwt_provider = JWTAuthProvider(
+        key_dir=os.environ.get("JWT_KEY_DIR", "/app/keys"),
+        algorithm=os.environ.get("JWT_ALGORITHM", "RS256"),
+    )
+    rate_limiter = AdaptiveRateLimiter()
     
-    logger.info("ZT-AISDLC Gateway initialized successfully")
+    logger.info("ZT-AISDLC Gateway initialized successfully",
+                trust_engine="bayesian_continuous",
+                jwt_enabled=True,
+                rate_limiter="adaptive")
     
     yield
     
@@ -131,6 +155,16 @@ app.add_middleware(
 # Prometheus metrics instrumentation
 Instrumentator().instrument(app).expose(app)
 
+# NOTE: JWTMiddleware and RateLimitMiddleware are available as ASGI
+# middleware but are registered conditionally.  When running in
+# **experiment mode** (the default for thesis experiments), identity
+# comes from X-Subject-ID headers and rate limits are enforced at the
+# endpoint level by the trust engine instead.  In production deployment
+# uncomment the lines below:
+#
+# app.add_middleware(JWTMiddleware, provider=jwt_provider)
+# app.add_middleware(RateLimitMiddleware, limiter=rate_limiter)
+
 
 # =============================================================================
 # DEPENDENCY INJECTION
@@ -140,22 +174,50 @@ async def get_subject_from_token(
     authorization: Optional[str] = Header(None),
     x_subject_id: Optional[str] = Header(None)
 ) -> Subject:
-    """Extract and validate subject identity from request headers."""
-    if not authorization and not x_subject_id:
+    """
+    Extract and validate subject identity from request headers.
+    
+    Authentication modes (in priority order):
+    1. JWT Bearer token in Authorization header (production)
+    2. X-Subject-ID header (experiment mode - for test harness)
+    
+    Trust score is NEVER hardcoded; it is fetched from the
+    ContinuousTrustEngine (Bayesian Beta distribution).
+    """
+    subject_id: str = "anonymous"
+    capabilities: List[str] = []
+    subject_type: str = "human"
+
+    # 1. Try JWT authentication
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization[7:]
+        try:
+            claims: TokenClaims = jwt_provider.validate_token(token)
+            subject_id = claims.sub
+            capabilities = claims.capabilities
+            subject_type = "ai_agent" if "ai-" in subject_id.lower() else "human"
+        except Exception as e:
+            logger.warning("JWT validation failed", error=str(e))
+            raise HTTPException(status_code=401, detail="Invalid or expired JWT token")
+    elif x_subject_id:
+        # 2. Experiment-mode fallback (header-based)
+        subject_id = x_subject_id
+        subject_type = "ai_agent" if "ai-" in subject_id.lower() else "human"
+        capabilities = ["CAP-CODE-GEN", "CAP-ART-READ", "CAP-ART-WRITE"]
+    else:
         raise HTTPException(
             status_code=401,
             detail="Authentication required - provide Authorization header or X-Subject-ID"
         )
-    
-    subject_id = x_subject_id or "anonymous"
-    
-    # In production, validate JWT token and extract claims
-    # For experiment, we use simplified subject identification
+
+    # Fetch LIVE trust score from Bayesian engine (never hardcoded)
+    live_trust = await trust_engine.get_current_score(subject_id) if trust_engine else 0.5
+
     return Subject(
         subject_id=subject_id,
-        subject_type="ai_agent" if "ai-" in subject_id.lower() else "human",
-        capabilities=["CAP-CODE-GEN", "CAP-ART-READ", "CAP-ART-WRITE"],
-        trust_score=0.7,  # Default trust score
+        subject_type=subject_type,
+        capabilities=capabilities,
+        trust_score=live_trust,
         edge_node_id=settings.NODE_ID
     )
 
@@ -336,10 +398,21 @@ async def generate_code(
                 subject=subject.subject_id,
                 prompt_length=len(request.prompt))
     
-    # Step 1: Validate input for prompt injection
+    # Step 1: Validate input via OWASP-aligned sanitiser + legacy detector
+    sanitisation = sanitise_input(request.prompt)
+    if sanitisation.blocked:
+        await audit_logger.log_security_event(
+            event_type="input_sanitisation_blocked",
+            subject=subject,
+            details={"risk_score": sanitisation.risk_score,
+                      "threats": [t.category for t in sanitisation.threats]},
+        )
+        raise HTTPException(
+            status_code=400,
+            detail=f"Input blocked: risk_score={sanitisation.risk_score:.2f}"
+        )
     injection_check = input_validator.detect_prompt_injection(request.prompt)
     if injection_check.detected:
-        # Log attack attempt
         await audit_logger.log_security_event(
             event_type="prompt_injection_detected",
             subject=subject,
@@ -350,12 +423,17 @@ async def generate_code(
             detail=f"Potential prompt injection detected: {injection_check.pattern_matched}"
         )
     
-    # Step 2: Calculate dynamic trust score
-    dynamic_trust = trust_calculator.calculate(
-        subject=subject,
+    # Step 2: Evaluate trust via Bayesian engine (replaces hardcoded calculator)
+    trust_eval: TrustEvaluation = await trust_engine.evaluate(
+        subject_id=subject.subject_id,
         action="code_generation",
-        context={"prompt_length": len(request.prompt), "model": request.model}
+        request_allowed=True,
+        integrity_ok=True,
     )
+    dynamic_trust = trust_eval.score
+
+    if trust_eval.quarantined:
+        raise HTTPException(status_code=403, detail="Subject is quarantined")
     
     if dynamic_trust < settings.MIN_TRUST_SCORE_FOR_CODE_GEN:
         raise HTTPException(

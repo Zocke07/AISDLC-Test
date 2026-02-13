@@ -2,14 +2,18 @@
 ZT-AISDLC Database Manager
 ===========================
 PostgreSQL database operations for artifact metadata.
+Includes retry logic and connection pooling optimization.
 """
 
+import asyncio
+import os
 from datetime import datetime, timezone
 from typing import Optional, List
 import structlog
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
-from sqlalchemy import String, DateTime, Float, Text, Boolean, select
+from sqlalchemy import String, DateTime, Float, Text, Boolean, select, event
+from sqlalchemy.pool import NullPool, QueuePool
 
 from config import Settings
 
@@ -52,33 +56,65 @@ class SubjectRecord(Base):
 class DatabaseManager:
     """
     Manages PostgreSQL database connections and operations.
+    Implements connection retry logic and pooling optimization.
     """
     
     def __init__(self, settings: Settings):
         self.settings = settings
         self._engine = None
         self._session_factory = None
+        self.max_retries = int(os.getenv('CONNECTION_RETRY_ATTEMPTS', '5'))
+        self.retry_delay = int(os.getenv('CONNECTION_RETRY_DELAY', '5'))
     
     async def initialize(self):
-        """Initialize database connection and create tables."""
-        self._engine = create_async_engine(
-            self.settings.database_url,
-            echo=False,
-            pool_size=5,
-            max_overflow=10
-        )
-        
-        self._session_factory = async_sessionmaker(
-            self._engine,
-            class_=AsyncSession,
-            expire_on_commit=False
-        )
-        
-        # Create tables
-        async with self._engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
-        
-        logger.info("Database initialized", host=self.settings.POSTGRES_HOST)
+        """Initialize database connection with retry logic."""
+        for attempt in range(self.max_retries):
+            try:
+                logger.info(f"Database connection attempt {attempt + 1}/{self.max_retries}",
+                           host=self.settings.POSTGRES_HOST,
+                           port=self.settings.POSTGRES_PORT)
+                
+                # Create async engine with optimized pooling
+                self._engine = create_async_engine(
+                    self.settings.database_url,
+                    echo=False,
+                    pool_size=int(os.getenv('DATABASE_POOL_SIZE', '5')),
+                    max_overflow=int(os.getenv('DATABASE_MAX_OVERFLOW', '10')),
+                    pool_recycle=int(os.getenv('DATABASE_POOL_RECYCLE', '3600')),
+                    connect_args={
+                        'timeout': 30,
+                    }
+                )
+                
+                self._session_factory = async_sessionmaker(
+                    self._engine,
+                    class_=AsyncSession,
+                    expire_on_commit=False
+                )
+                
+                # Test connection
+                async with self._engine.begin() as conn:
+                    await conn.run_sync(Base.metadata.create_all)
+                
+                logger.info("Database connection established and tables created",
+                           host=self.settings.POSTGRES_HOST)
+                return
+                
+            except Exception as e:
+                logger.warning(f"Database connection failed: {e}",
+                              attempt=attempt + 1,
+                              max_retries=self.max_retries)
+                
+                if attempt < self.max_retries - 1:
+                    logger.info(f"Retrying in {self.retry_delay}s...")
+                    await asyncio.sleep(self.retry_delay)
+                else:
+                    logger.error("Failed to initialize database after all retries",
+                                host=self.settings.POSTGRES_HOST)
+                    raise RuntimeError(
+                        f"Failed to connect to database at {self.settings.POSTGRES_HOST}:{self.settings.POSTGRES_PORT} "
+                        f"after {self.max_retries} attempts"
+                    ) from e
     
     async def close(self):
         """Close database connection."""

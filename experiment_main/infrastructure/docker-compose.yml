@@ -88,23 +88,48 @@ services:
       - NODE_ID=cloud-central
       - OPA_ENDPOINT=http://cloud-opa:8181
       - POSTGRES_HOST=cloud-postgres
+      - POSTGRES_PORT=5432
       - POSTGRES_DB=zt_metadata
       - POSTGRES_USER=zt_admin
       - POSTGRES_PASSWORD=zt_secure_password_2026
+      - SIGNING_KEY_HEX=31b7c41d94c3163cd6e105f65578df554746a23762f1c4ecf263d0bf6bb1bcce
       - ELASTICSEARCH_HOST=http://cloud-elasticsearch:9200
       - LOG_LEVEL=INFO
+      - DATABASE_POOL_SIZE=5
+      - DATABASE_MAX_OVERFLOW=10
+      - DATABASE_POOL_RECYCLE=3600
+      - CONNECTION_RETRY_ATTEMPTS=5
+      - CONNECTION_RETRY_DELAY=5
+      # Phase 1: JWT authentication
+      - JWT_KEY_DIR=/app/keys
+      - JWT_ALGORITHM=RS256
+      # Phase 1: Trust engine mode
+      - TRUST_ENGINE_MODE=bayesian_continuous
+    volumes:
+      - ./gateway/keys:/app/keys:ro
     ports:
       - "8000:8000"
     networks:
       - zt-network
     depends_on:
-      - cloud-postgres
-      - cloud-opa
+      cloud-postgres:
+        condition: service_healthy
+      cloud-opa:
+        condition: service_started
+      cloud-elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     deploy:
       resources:
         limits:
           cpus: '2'
           memory: 2G
+    restart: on-failure:3
 
   # =============================================================================
   # EDGE NODE 1 - High Resource (Llama 3 8B with GPU)
@@ -138,6 +163,10 @@ services:
       context: ./gateway
       dockerfile: Dockerfile
     container_name: zt-edge-gateway-1
+    # NET_ADMIN required for tc-based network latency simulation
+    # See: simulate_network_latency.sh
+    cap_add:
+      - NET_ADMIN
     environment:
       - NODE_TYPE=edge
       - NODE_ID=edge-node-1
@@ -145,24 +174,42 @@ services:
       - OLLAMA_ENDPOINT=http://edge-ollama-1:11434
       - OPA_ENDPOINT=http://cloud-opa:8181
       - POSTGRES_HOST=cloud-postgres
+      - POSTGRES_PORT=5432
       - POSTGRES_DB=zt_metadata
       - POSTGRES_USER=zt_admin
       - POSTGRES_PASSWORD=zt_secure_password_2026
+      - SIGNING_KEY_HEX=31b7c41d94c3163cd6e105f65578df554746a23762f1c4ecf263d0bf6bb1bcce
       - ELASTICSEARCH_HOST=http://cloud-elasticsearch:9200
       - DEFAULT_MODEL=phi3:mini
       - LOG_LEVEL=INFO
+      - DATABASE_POOL_SIZE=5
+      - DATABASE_MAX_OVERFLOW=10
+      - DATABASE_POOL_RECYCLE=3600
+      - CONNECTION_RETRY_ATTEMPTS=5
+      - CONNECTION_RETRY_DELAY=5
     ports:
       - "8001:8000"
     networks:
       - zt-network
     depends_on:
-      - edge-ollama-1
-      - cloud-opa
+      edge-ollama-1:
+        condition: service_started
+      cloud-opa:
+        condition: service_started
+      cloud-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     deploy:
       resources:
         limits:
           cpus: '2'
           memory: 2G
+    restart: on-failure:3
 
   # =============================================================================
   # EDGE NODE 2 - Medium Resource (CodeLlama 7B)
@@ -196,6 +243,10 @@ services:
       context: ./gateway
       dockerfile: Dockerfile
     container_name: zt-edge-gateway-2
+    # NET_ADMIN required for tc-based network latency simulation
+    # See: simulate_network_latency.sh
+    cap_add:
+      - NET_ADMIN
     environment:
       - NODE_TYPE=edge
       - NODE_ID=edge-node-2
@@ -203,24 +254,42 @@ services:
       - OLLAMA_ENDPOINT=http://edge-ollama-2:11434
       - OPA_ENDPOINT=http://cloud-opa:8181
       - POSTGRES_HOST=cloud-postgres
+      - POSTGRES_PORT=5432
       - POSTGRES_DB=zt_metadata
       - POSTGRES_USER=zt_admin
       - POSTGRES_PASSWORD=zt_secure_password_2026
+      - SIGNING_KEY_HEX=31b7c41d94c3163cd6e105f65578df554746a23762f1c4ecf263d0bf6bb1bcce
       - ELASTICSEARCH_HOST=http://cloud-elasticsearch:9200
       - DEFAULT_MODEL=codellama:7b-instruct-q4_K_M
       - LOG_LEVEL=INFO
+      - DATABASE_POOL_SIZE=5
+      - DATABASE_MAX_OVERFLOW=10
+      - DATABASE_POOL_RECYCLE=3600
+      - CONNECTION_RETRY_ATTEMPTS=5
+      - CONNECTION_RETRY_DELAY=5
     ports:
       - "8002:8000"
     networks:
       - zt-network
     depends_on:
-      - edge-ollama-2
-      - cloud-opa
+      edge-ollama-2:
+        condition: service_started
+      cloud-opa:
+        condition: service_started
+      cloud-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     deploy:
       resources:
         limits:
           cpus: '1'
           memory: 2G
+    restart: on-failure:3
 
   # =============================================================================
   # EDGE NODE 3 - Low Resource (TinyLlama CPU-only)
@@ -257,24 +326,42 @@ services:
       - OLLAMA_ENDPOINT=http://edge-ollama-3:11434
       - OPA_ENDPOINT=http://cloud-opa:8181
       - POSTGRES_HOST=cloud-postgres
+      - POSTGRES_PORT=5432
       - POSTGRES_DB=zt_metadata
       - POSTGRES_USER=zt_admin
       - POSTGRES_PASSWORD=zt_secure_password_2026
+      - SIGNING_KEY_HEX=31b7c41d94c3163cd6e105f65578df554746a23762f1c4ecf263d0bf6bb1bcce
       - ELASTICSEARCH_HOST=http://cloud-elasticsearch:9200
       - DEFAULT_MODEL=tinyllama:1.1b-chat-v1.0
       - LOG_LEVEL=INFO
+      - DATABASE_POOL_SIZE=5
+      - DATABASE_MAX_OVERFLOW=10
+      - DATABASE_POOL_RECYCLE=3600
+      - CONNECTION_RETRY_ATTEMPTS=5
+      - CONNECTION_RETRY_DELAY=5
     ports:
       - "8003:8000"
     networks:
       - zt-network
     depends_on:
-      - edge-ollama-3
-      - cloud-opa
+      edge-ollama-3:
+        condition: service_started
+      cloud-opa:
+        condition: service_started
+      cloud-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     deploy:
       resources:
         limits:
           cpus: '1'
           memory: 1G
+    restart: on-failure:3
 
   # =============================================================================
   # EDGE NODE 4 - Code Specialist (DeepSeek Coder)
@@ -315,24 +402,42 @@ services:
       - OLLAMA_ENDPOINT=http://edge-ollama-4:11434
       - OPA_ENDPOINT=http://cloud-opa:8181
       - POSTGRES_HOST=cloud-postgres
+      - POSTGRES_PORT=5432
       - POSTGRES_DB=zt_metadata
       - POSTGRES_USER=zt_admin
       - POSTGRES_PASSWORD=zt_secure_password_2026
+      - SIGNING_KEY_HEX=31b7c41d94c3163cd6e105f65578df554746a23762f1c4ecf263d0bf6bb1bcce
       - ELASTICSEARCH_HOST=http://cloud-elasticsearch:9200
       - DEFAULT_MODEL=deepseek-coder:6.7b-instruct-q4_K_M
       - LOG_LEVEL=INFO
+      - DATABASE_POOL_SIZE=5
+      - DATABASE_MAX_OVERFLOW=10
+      - DATABASE_POOL_RECYCLE=3600
+      - CONNECTION_RETRY_ATTEMPTS=5
+      - CONNECTION_RETRY_DELAY=5
     ports:
       - "8004:8000"
     networks:
       - zt-network
     depends_on:
-      - edge-ollama-4
-      - cloud-opa
+      edge-ollama-4:
+        condition: service_started
+      cloud-opa:
+        condition: service_started
+      cloud-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     deploy:
       resources:
         limits:
           cpus: '2'
           memory: 2G
+    restart: on-failure:3
 
   # =============================================================================
   # EDGE NODE 5 - Verification (StarCoder)
@@ -373,24 +478,42 @@ services:
       - OLLAMA_ENDPOINT=http://edge-ollama-5:11434
       - OPA_ENDPOINT=http://cloud-opa:8181
       - POSTGRES_HOST=cloud-postgres
+      - POSTGRES_PORT=5432
       - POSTGRES_DB=zt_metadata
       - POSTGRES_USER=zt_admin
       - POSTGRES_PASSWORD=zt_secure_password_2026
+      - SIGNING_KEY_HEX=31b7c41d94c3163cd6e105f65578df554746a23762f1c4ecf263d0bf6bb1bcce
       - ELASTICSEARCH_HOST=http://cloud-elasticsearch:9200
       - DEFAULT_MODEL=starcoder:1b
       - LOG_LEVEL=INFO
+      - DATABASE_POOL_SIZE=5
+      - DATABASE_MAX_OVERFLOW=10
+      - DATABASE_POOL_RECYCLE=3600
+      - CONNECTION_RETRY_ATTEMPTS=5
+      - CONNECTION_RETRY_DELAY=5
     ports:
       - "8005:8000"
     networks:
       - zt-network
     depends_on:
-      - edge-ollama-5
-      - cloud-opa
+      edge-ollama-5:
+        condition: service_started
+      cloud-opa:
+        condition: service_started
+      cloud-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     deploy:
       resources:
         limits:
           cpus: '1'
           memory: 1G
+    restart: on-failure:3
 
   # =============================================================================
   # MONITORING STACK
@@ -450,3 +573,4 @@ volumes:
   ollama-models:
   prometheus-data:
   grafana-data:
+  fl-models:             # Shared volume for federated learning model checkpoints

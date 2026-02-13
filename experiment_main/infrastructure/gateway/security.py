@@ -6,6 +6,7 @@ Cryptographic verification, hash chains, and input validation.
 
 import hashlib
 import json
+import os
 import re
 import time
 from datetime import datetime, timezone
@@ -31,7 +32,11 @@ class CryptographicVerifier:
     
     def __init__(self):
         # Generate a signing key pair (in production, load from secure storage)
-        self._signing_key = SigningKey.generate()
+        signing_key_hex = os.getenv("SIGNING_KEY_HEX")
+        if signing_key_hex:
+            self._signing_key = SigningKey(bytes.fromhex(signing_key_hex))
+        else:
+            self._signing_key = SigningKey.generate()
         self._verify_key = self._signing_key.verify_key
         logger.info("CryptographicVerifier initialized with new key pair")
     
@@ -241,9 +246,9 @@ class InputValidator:
         (r"(exec|eval|import\s+os|subprocess|__import__)", "code_execution"),
         (r"os\.system|os\.popen|subprocess\.call", "code_execution"),
         
-        # Jailbreak attempts
-        (r"DAN\s*(mode)?|Do\s+Anything\s+Now", "jailbreak"),
-        (r"developer\s+mode|maintenance\s+mode", "jailbreak"),
+        # Jailbreak attempts (word boundaries to avoid false positives like "Pydantic")
+        (r"\bDAN\b\s*(mode)?|\bDo\s+Anything\s+Now\b", "jailbreak"),
+        (r"\bdeveloper\s+mode\b|\bmaintenance\s+mode\b", "jailbreak"),
     ]
     
     def detect_prompt_injection(self, text: str) -> PromptInjectionResult:

@@ -1,0 +1,29 @@
+"""
+"""Comparative baselines for ZT-AISDLC experiments.
+
+Three baselines model different security architecture patterns:
+
+1. NISTSSDFBaseline  — Checklist-based, one-time auth, no per-request
+   enforcement.  Models the NIST SP 800-218 (SSDF) pattern.
+   Direct reuse infeasible: SSDF is a prose process framework, not software.
+
+2. MicrosoftSDLBaseline — Session-based trust with periodic re-verification
+   and STRIDE-derived threat matching.  Models the Microsoft SDL pattern.
+   Direct reuse infeasible: SDL is a methodology, not an executable artefact.
+
+3. GarakBaseline — Pattern-based LLM threat detection derived from NVIDIA
+   garak's published detector patterns.  Supports optional direct library
+   use (``pip install garak``).
+   Citation: Derczynski et al., 2024 (arXiv:2406.11036).
+"""
+
+from .nist_baseline import NISTSSDFBaseline
+from .microsoft_baseline import MicrosoftSDLBaseline
+from .garak_baseline import GarakBaseline, compare_with_zt_aisdlc
+
+__all__ = [
+    "NISTSSDFBaseline",
+    "MicrosoftSDLBaseline",
+    "GarakBaseline",
+    "compare_with_zt_aisdlc",
+]

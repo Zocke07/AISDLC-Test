@@ -150,13 +150,16 @@ capabilities:
 # TRUST ATTRIBUTES
 # =============================================================================
 trust_attributes:
-  initial_trust_score: 0.5  # Policy authority starts with higher base trust
+  initial_trust_score: 0.0  # Zero Trust: all subjects start at 0.0, trust earned through attestation
   verification_frequency: "per_session"
   trust_decay_model: "time_based"
   
+  # NOTE: Policy authority reaches operational trust (0.5+) through the
+  # trust escalation path below. In the experimental setup, subjects are
+  # pre-authenticated with established trust to simulate post-attestation state.
   trust_escalation_path:
     - condition: "multi_factor_authentication"
-      trust_increment: 0.2
+      trust_increment: 0.3
       max_trust: 0.7
     - condition: "hardware_security_module"
       trust_increment: 0.2

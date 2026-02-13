@@ -1,21 +1,28 @@
 """
 ZT-AI-SDLC Agent Authentication
 
-JWT-based authentication for SDLC agents.
+Ed25519-signed JWT tokens with nonce + timestamp replay protection
+and a simple revocation list.
 """
 
 import json
 import hashlib
-import hmac
-import base64
 import logging
+import os
+import time
 from datetime import datetime, timedelta
-from typing import Dict, Optional
-from dataclasses import dataclass
+from typing import Dict, List, Optional, Set
+from dataclasses import dataclass, field
+
+from nacl.signing import SigningKey, VerifyKey
+from nacl.encoding import HexEncoder
+from nacl.exceptions import BadSignatureError
+import base64
 
 logger = logging.getLogger("zt-ai-sdlc.agent_auth")
 
-# Known agent roles and their permissions
+# ── Known agent roles ──────────────────────────────────────────
+
 AGENT_ROLES = {
     "validator": {
         "agent_id": "model-validator",
@@ -39,6 +46,8 @@ AGENT_ROLES = {
             "initiate_round", "distribute_global_model",
             "invoke_validation_pipeline", "execute_aggregation",
             "sign_global_model", "update_trust_scores", "query_node_status",
+            "register_node", "revoke_certificate", "verify_attestation",
+            "execute_validation_suite", "read_trust_scores",
         ],
     },
     "registrar": {
@@ -62,38 +71,63 @@ AGENT_ROLES = {
 
 @dataclass
 class AgentToken:
-    """JWT-like token for agent authentication."""
-    iss: str  # Issuer
-    sub: str  # Subject (agent_id)
-    role: str  # Role
-    permissions: list  # Permitted actions
-    iat: str  # Issued at
-    exp: str  # Expiry
+    """Decoded JWT claims."""
+    iss: str
+    sub: str          # agent_id
+    role: str
+    permissions: list
+    iat: str
+    exp: str
+    nonce: str        # per-token nonce for replay protection
+    jti: str = ""     # JWT ID (token fingerprint)
 
 
 class AgentAuthenticator:
     """
-    Manages agent JWT token creation and verification.
-    
-    Uses HMAC-SHA256 for token signing (simplified for experiments).
+    Ed25519-signed JWT authentication for SDLC agents.
+
+    Security properties:
+    - Ed25519 asymmetric signatures (not HMAC)
+    - Per-token nonce for replay protection
+    - Timestamp-based expiry
+    - Simple token revocation list
     """
 
-    def __init__(self, secret_key: str = "zt-ai-sdlc-secret", ttl_seconds: int = 3600):
-        self.secret_key = secret_key.encode()
+    def __init__(
+        self,
+        signing_key: Optional[SigningKey] = None,
+        verify_key: Optional[VerifyKey] = None,
+        ttl_seconds: int = 3600,
+        max_clock_skew_seconds: int = 30,
+    ):
+        # Generate CA keypair if not provided
+        if signing_key is None:
+            self._signing_key = SigningKey.generate()
+        else:
+            self._signing_key = signing_key
+        self._verify_key = verify_key or self._signing_key.verify_key
+
         self.ttl_seconds = ttl_seconds
+        self.max_clock_skew = max_clock_skew_seconds
         self.issued_tokens: Dict[str, AgentToken] = {}
+        self._used_nonces: Set[str] = set()
+        self._revoked_jtis: Set[str] = set()
+
+    # ── Token issuance ─────────────────────────────────────────
 
     def issue_token(self, agent_id: str, role: str) -> Optional[str]:
-        """Issue a JWT token for an agent."""
+        """Issue an Ed25519-signed JWT for an agent."""
         if role not in AGENT_ROLES:
             logger.error(f"Unknown role: {role}")
             return None
-
         if AGENT_ROLES[role]["agent_id"] != agent_id:
             logger.error(f"Agent {agent_id} does not match role {role}")
             return None
 
         now = datetime.utcnow()
+        nonce = os.urandom(16).hex()
+        jti = hashlib.sha256(f"{agent_id}:{nonce}:{now.isoformat()}".encode()).hexdigest()[:16]
+
         token_data = AgentToken(
             iss="zt-ai-sdlc-authority",
             sub=agent_id,
@@ -101,12 +135,13 @@ class AgentAuthenticator:
             permissions=AGENT_ROLES[role]["permissions"],
             iat=now.isoformat(),
             exp=(now + timedelta(seconds=self.ttl_seconds)).isoformat(),
+            nonce=nonce,
+            jti=jti,
         )
 
-        # Create JWT-like token (header.payload.signature)
         header = base64.urlsafe_b64encode(
-            json.dumps({"alg": "HS256", "typ": "JWT"}).encode()
-        ).decode()
+            json.dumps({"alg": "Ed25519", "typ": "JWT"}).encode()
+        ).decode().rstrip("=")
 
         payload = base64.urlsafe_b64encode(
             json.dumps({
@@ -116,47 +151,72 @@ class AgentAuthenticator:
                 "permissions": token_data.permissions,
                 "iat": token_data.iat,
                 "exp": token_data.exp,
+                "nonce": token_data.nonce,
+                "jti": token_data.jti,
             }).encode()
-        ).decode()
+        ).decode().rstrip("=")
 
-        signature = hmac.new(
-            self.secret_key,
-            f"{header}.{payload}".encode(),
-            hashlib.sha256,
-        ).hexdigest()
+        # Ed25519 signature over header.payload
+        sig_input = f"{header}.{payload}".encode()
+        signature = self._signing_key.sign(sig_input).signature
+        sig_b64 = base64.urlsafe_b64encode(signature).decode().rstrip("=")
 
-        token = f"{header}.{payload}.{signature}"
+        token = f"{header}.{payload}.{sig_b64}"
         self.issued_tokens[agent_id] = token_data
-        logger.info(f"Issued token for agent {agent_id} (role={role})")
+        logger.info(f"Issued Ed25519 JWT for agent {agent_id} (role={role}, jti={jti})")
         return token
 
-    def verify_token(self, token: str) -> Optional[AgentToken]:
-        """Verify a JWT token and return decoded claims."""
+    # ── Token verification ─────────────────────────────────────
+
+    def verify_token(self, token: str, consume_nonce: bool = True) -> Optional[AgentToken]:
+        """Verify Ed25519 signature, expiry, nonce freshness, revocation.
+        
+        Args:
+            token: The JWT string.
+            consume_nonce: If True, marks the nonce as used (one-time check).
+                           Set to False for repeated verification of the same token.
+        """
         try:
             parts = token.split(".")
             if len(parts) != 3:
                 return None
 
-            header, payload, signature = parts
+            header_b64, payload_b64, sig_b64 = parts
 
-            # Verify signature
-            expected_sig = hmac.new(
-                self.secret_key,
-                f"{header}.{payload}".encode(),
-                hashlib.sha256,
-            ).hexdigest()
-
-            if not hmac.compare_digest(signature, expected_sig):
-                logger.warning("Token signature verification failed")
+            # 1. Verify Ed25519 signature
+            sig_input = f"{header_b64}.{payload_b64}".encode()
+            # Restore base64 padding
+            sig_bytes = base64.urlsafe_b64decode(sig_b64 + "==")
+            try:
+                self._verify_key.verify(sig_input, sig_bytes)
+            except BadSignatureError:
+                logger.warning("JWT Ed25519 signature verification failed")
                 return None
 
-            # Decode payload
-            payload_data = json.loads(base64.urlsafe_b64decode(payload + "=="))
+            # 2. Decode payload
+            payload_data = json.loads(
+                base64.urlsafe_b64decode(payload_b64 + "==")
+            )
 
-            # Check expiry
+            # 3. Check expiry (with clock-skew tolerance)
             exp = datetime.fromisoformat(payload_data["exp"])
-            if datetime.utcnow() > exp:
+            now = datetime.utcnow()
+            if now > exp + timedelta(seconds=self.max_clock_skew):
                 logger.warning(f"Token expired for {payload_data['sub']}")
+                return None
+
+            # 4. Nonce replay protection
+            nonce = payload_data.get("nonce", "")
+            if consume_nonce:
+                if nonce in self._used_nonces:
+                    logger.warning(f"Nonce replay detected for {payload_data['sub']}")
+                    return None
+                self._used_nonces.add(nonce)
+
+            # 5. Check revocation list
+            jti = payload_data.get("jti", "")
+            if jti in self._revoked_jtis:
+                logger.warning(f"Revoked token used: jti={jti}")
                 return None
 
             return AgentToken(**payload_data)
@@ -166,8 +226,26 @@ class AgentAuthenticator:
             return None
 
     def check_permission(self, token: str, action: str) -> bool:
-        """Check if token holder has permission for the given action."""
-        claims = self.verify_token(token)
+        """Check if token holder has permission for *action*."""
+        claims = self.verify_token(token, consume_nonce=False)
         if claims is None:
             return False
         return action in claims.permissions
+
+    # ── Revocation ─────────────────────────────────────────────
+
+    def revoke_token(self, jti: str):
+        """Add a token ID to the revocation list."""
+        self._revoked_jtis.add(jti)
+        logger.info(f"Revoked token jti={jti}")
+
+    def revoke_agent(self, agent_id: str):
+        """Revoke most-recently issued token for an agent."""
+        token_data = self.issued_tokens.get(agent_id)
+        if token_data:
+            self._revoked_jtis.add(token_data.jti)
+            logger.info(f"Revoked all tokens for agent {agent_id}")
+
+    @property
+    def revocation_list(self) -> Set[str]:
+        return set(self._revoked_jtis)

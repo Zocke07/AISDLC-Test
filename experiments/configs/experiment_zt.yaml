@@ -45,12 +45,16 @@ dataset:
 zero_trust:
   enabled: true
 
-  # Trust engine
+  # Trust engine (multi-dimensional)
   trust:
     alpha: 0.7
     initial_node_trust: 0.6
     full_threshold: 0.8
     restricted_threshold: 0.5
+    integrity_weight: 0.4
+    consistency_weight: 0.35
+    availability_weight: 0.25
+    decay_rate: 0.02
 
   # Validation gates
   validation:
@@ -96,6 +100,14 @@ attacks:
     behavior: "gradient_scaling"
     scale_factor: 10.0
 
+  - type: "adaptive_byzantine"
+    node_index: 2  # Node 2 runs adaptive slow-burn attack
+    warmup_rounds: 10
+    initial_magnitude: 0.05
+    max_magnitude: 2.0
+    trust_target: 0.55
+    target_class: 0
+
 # Metrics to collect
 metrics:
   - "global_accuracy"
@@ -111,7 +123,7 @@ metrics:
   - "trust_score_variance"
 
 # Experiment repetitions for statistical significance
-repetitions: 10
+repetitions: 30
 
 # Output
 output:

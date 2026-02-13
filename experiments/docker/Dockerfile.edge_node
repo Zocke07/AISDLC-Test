@@ -1,45 +1,35 @@
-# ZT-AI-SDLC Edge Node
-# Shares GPU via nvidia-docker for local training simulation
+# ZT-AI-SDLC Edge Node Container
 FROM nvidia/cuda:12.2.0-runtime-ubuntu22.04
 
-LABEL maintainer="ZT-AI-SDLC Research"
-LABEL description="Federated edge node with ZT identity and update signing"
-
-# System dependencies
+# System dependencies + iproute2 for tc netem
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    python3.10 \
-    python3-pip \
-    python3.10-dev \
-    && rm -rf /var/lib/apt/lists/*
-
-RUN ln -sf /usr/bin/python3.10 /usr/bin/python
+    python3.10 python3-pip iproute2 && \
+    rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# Install Python dependencies
+# Python dependencies
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip3 install --no-cache-dir -r requirements.txt
 
-# Copy framework code (only modules needed by edge node)
-COPY identity/ ./identity/
-COPY federated/node/ ./federated/node/
-COPY federated/aggregation/ ./federated/aggregation/
-COPY trust_engine/ ./trust_engine/
-COPY experiments/attacks/ ./experiments/attacks/
-COPY experiments/configs/ ./configs/
-COPY datasets/ ./datasets/
+# Copy edge-relevant modules only
+COPY identity/            /app/identity/
+COPY federated/node/      /app/federated/node/
+COPY federated/aggregation/ /app/federated/aggregation/
+COPY federated/__init__.py  /app/federated/__init__.py
+COPY trust_engine/        /app/trust_engine/
+COPY agent/               /app/agent/
+COPY services/            /app/services/
+COPY experiments/attacks/ /app/experiments/attacks/
+COPY experiments/configs/ /app/experiments/configs/
+COPY experiments/__init__.py /app/experiments/__init__.py
+COPY datasets/            /app/datasets/
 
-# Environment variables
-ENV PYTHONUNBUFFERED=1
-ENV ZT_ROLE=edge_node
-ENV NODE_ID=""
-ENV AGGREGATOR_HOST=aggregator
-ENV AGGREGATOR_PORT=8080
-ENV CUDA_VISIBLE_DEVICES=0
+# Apply tc netem at container start
+COPY experiments/docker/entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
-    CMD python -c "import torch; print('ok')" || exit 1
-
-ENTRYPOINT ["python", "-m", "experiments.run_experiment"]
-CMD ["--config", "configs/experiment_zt.yaml", "--role", "edge_node"]
+ENTRYPOINT ["/app/entrypoint.sh"]
+CMD ["python3", "-m", "experiments.run_experiment", \
+     "--config", "experiments/configs/experiment_zt.yaml", \
+     "--role", "edge_node"]

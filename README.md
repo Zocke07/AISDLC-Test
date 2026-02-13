@@ -50,12 +50,13 @@ zt-ai-sdlc/
 ### Prerequisites
 - Docker + Docker Compose with NVIDIA Container Toolkit
 - NVIDIA RTX 4000 Ada (or compatible GPU with ≥16GB VRAM)
-- Python 3.10+
+- Python 3.11.9+ (Python 3.11-3.13 supported)
 - CUDA 12.x
 
 ### Run Experiments
 ```bash
-# 1. Install dependencies
+# 1. Install dependencies (with CUDA 12.8 support)
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
 pip install -r requirements.txt
 
 # 2. Download and partition dataset

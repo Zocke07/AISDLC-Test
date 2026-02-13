@@ -9,7 +9,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.optim as optim
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, TensorDataset
 import logging
 from typing import Dict, Optional, Tuple
 
@@ -30,17 +30,39 @@ class EdgeNode:
         self,
         node_id: str,
         model: nn.Module,
-        train_loader: DataLoader,
+        train_data: Tuple[torch.Tensor, torch.Tensor],
         device: str = "cpu",
         learning_rate: float = 0.01,
+        batch_size: int = 64,
         local_epochs: int = 1,
     ):
+        """
+        Initialize EdgeNode.
+        
+        Args:
+            node_id: Unique identifier for this node
+            model: PyTorch model to train
+            train_data: Tuple of (features, labels) tensors
+            device: Device for training ('cpu' or 'cuda')
+            learning_rate: Learning rate for local optimizer
+            batch_size: Batch size for local training
+            local_epochs: Number of local epochs per round (default 1)
+        """
         self.node_id = node_id
         self.model = model.to(device)
-        self.train_loader = train_loader
         self.device = device
         self.learning_rate = learning_rate
         self.local_epochs = local_epochs
+        self.batch_size = batch_size
+        
+        # Store train_data for potential attack modifications
+        self.train_data = train_data
+        
+        # Create DataLoader from train_data
+        features, labels = train_data
+        dataset = TensorDataset(features, labels)
+        self.train_loader = DataLoader(dataset, batch_size=batch_size, shuffle=True)
+        
         self.optimizer = optim.SGD(self.model.parameters(), lr=learning_rate)
         self.criterion = nn.CrossEntropyLoss()
 
@@ -49,21 +71,40 @@ class EdgeNode:
         self.private_key = None
         self.is_registered = False
 
+    def set_train_data(self, train_data: Tuple[torch.Tensor, torch.Tensor]):
+        """
+        Update training data and recreate DataLoader.
+        Used for attack scenarios that modify training data.
+        
+        Args:
+            train_data: Tuple of (features, labels) tensors
+        """
+        self.train_data = train_data
+        features, labels = train_data
+        dataset = TensorDataset(features, labels)
+        self.train_loader = DataLoader(dataset, batch_size=self.batch_size, shuffle=True)
+
     def set_global_model(self, global_params: Dict[str, np.ndarray]):
         """Load global model parameters from aggregation server."""
         state_dict = {
-            k: torch.tensor(v, dtype=torch.float32).to(self.device)
+            k: torch.from_numpy(v).float().to(self.device)
             for k, v in global_params.items()
         }
         self.model.load_state_dict(state_dict)
 
-    def train_local(self) -> Dict[str, np.ndarray]:
+    def train_local(self, epochs: Optional[int] = None) -> Dict[str, np.ndarray]:
         """
         Perform local training and return model update (gradient).
+        
+        Args:
+            epochs: Number of local epochs (overrides default if provided)
         
         Returns:
             Dict mapping parameter name → gradient (as numpy array)
         """
+        # Use provided epochs or fall back to instance default
+        num_epochs = epochs if epochs is not None else self.local_epochs
+        
         # Save initial parameters
         initial_params = {
             k: v.clone().detach().cpu().numpy()
@@ -74,7 +115,7 @@ class EdgeNode:
         total_loss = 0.0
         num_batches = 0
 
-        for epoch in range(self.local_epochs):
+        for epoch in range(num_epochs):
             for batch_idx, (data, target) in enumerate(self.train_loader):
                 data, target = data.to(self.device), target.to(self.device)
                 self.optimizer.zero_grad()
@@ -93,7 +134,7 @@ class EdgeNode:
         avg_loss = total_loss / max(num_batches, 1)
         logger.info(
             f"Node {self.node_id}: local training complete "
-            f"({self.local_epochs} epochs, loss={avg_loss:.4f})"
+            f"({num_epochs} epochs, loss={avg_loss:.4f})"
         )
         return update
 

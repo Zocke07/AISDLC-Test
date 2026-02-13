@@ -98,11 +98,16 @@ class ProvenanceTracker:
         content_hash: str,
         metadata: Optional[dict] = None
     ) -> ProvenanceEvent:
-        """Record a subsequent event in the artifact's provenance chain."""
+        """Record a subsequent event in the artifact's provenance chain.
+        Auto-creates a genesis entry if the chain does not yet exist."""
         if artifact_id not in self.chains:
-            raise ValueError(
-                f"Artifact {artifact_id} has no provenance chain. "
-                "Record creation first."
+            # Auto-genesis for agent-mediated events
+            self.record_creation(
+                artifact_id=artifact_id,
+                creator_id=actor_id,
+                creator_type=actor_type,
+                content_hash=content_hash,
+                metadata={"auto_genesis": True},
             )
         
         chain = self.chains[artifact_id]

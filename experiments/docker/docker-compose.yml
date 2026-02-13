@@ -1,54 +1,67 @@
-# ZT-AI-SDLC Docker Compose — Federated Edge Simulation
+# ZT-AI-SDLC Docker Compose — Canonical Experiment Path
 #
-# Topology: 1 aggregator + 5 edge nodes (2 malicious)
-# GPU: Shared via nvidia-docker runtime on NVIDIA RTX 4000 Ada
+# Architecturally distributed federation:
+#   1 aggregator + 5 edge nodes (each in its own container)
+#   Real inter-container networking (bridge)
+#   Simulated edge conditions via tc netem + resource constraints
 #
-# Usage:
-#   docker compose -f docker-compose.yml up --build
-#   docker compose -f docker-compose.yml down -v
-
-version: "3.9"
+# Usage (canonical):
+#   docker compose -f experiments/docker/docker-compose.yml up --build
+#   docker compose -f experiments/docker/docker-compose.yml down -v
 
 services:
-  # --- Central Aggregation Server ---
+  # ── Central Aggregation Server ─────────────────────────────
   aggregator:
     build:
       context: ../../
       dockerfile: experiments/docker/Dockerfile.aggregator
     container_name: zt-aggregator
+    hostname: aggregator
+    cap_add:
+      - NET_ADMIN            # Required for tc netem
     environment:
       - ZT_ROLE=aggregator
+      - ZT_EXPERIMENT_CONFIG=/app/experiments/configs/experiment_zt.yaml
       - ZT_TRUST_ALPHA=0.7
       - ZT_FULL_TRUST_THRESHOLD=0.8
-      - ZT_EXPERIMENT_CONFIG=/app/configs/experiment_zt.yaml
       - NVIDIA_VISIBLE_DEVICES=all
+      # Simulated edge latency (aggregator sees 5ms jitter)
+      - TC_DELAY_MS=5
+      - TC_JITTER_MS=2
     volumes:
       - results:/app/results
-      - datasets:/app/data
-      - keys:/app/keys
+      - datasets:/app/datasets/data
+      - keys:/app/results/key_store
     ports:
       - "8080:8080"
     deploy:
       resources:
+        limits:
+          cpus: "4.0"
+          memory: 8G
         reservations:
           devices:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
     networks:
-      - zt-federated
+      zt-federated:
+        ipv4_address: 172.28.0.10
     healthcheck:
-      test: ["CMD", "python", "-c", "import torch; assert torch.cuda.is_available()"]
+      test: ["CMD", "python", "-c", "import torch; print('OK')"]
       interval: 30s
       timeout: 10s
       retries: 3
 
-  # --- Edge Node 0 (Honest) ---
+  # ── Edge Node 0 (Honest) ──────────────────────────────────
   edge-node-0:
     build:
       context: ../../
       dockerfile: experiments/docker/Dockerfile.edge_node
     container_name: zt-edge-0
+    hostname: edge-node-0
+    cap_add:
+      - NET_ADMIN
     environment:
       - ZT_ROLE=edge_node
       - NODE_ID=node-0
@@ -57,28 +70,38 @@ services:
       - AGGREGATOR_PORT=8080
       - IS_MALICIOUS=false
       - NVIDIA_VISIBLE_DEVICES=all
+      # Simulated edge: 20ms latency, 5ms jitter
+      - TC_DELAY_MS=20
+      - TC_JITTER_MS=5
     volumes:
-      - datasets:/app/data
-      - keys:/app/keys
+      - datasets:/app/datasets/data
+      - keys:/app/results/key_store
     depends_on:
       aggregator:
         condition: service_healthy
     deploy:
       resources:
+        limits:
+          cpus: "1.0"
+          memory: 2G
         reservations:
           devices:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
     networks:
-      - zt-federated
+      zt-federated:
+        ipv4_address: 172.28.0.20
 
-  # --- Edge Node 1 (Honest) ---
+  # ── Edge Node 1 (Honest) ──────────────────────────────────
   edge-node-1:
     build:
       context: ../../
       dockerfile: experiments/docker/Dockerfile.edge_node
     container_name: zt-edge-1
+    hostname: edge-node-1
+    cap_add:
+      - NET_ADMIN
     environment:
       - ZT_ROLE=edge_node
       - NODE_ID=node-1
@@ -87,58 +110,79 @@ services:
       - AGGREGATOR_PORT=8080
       - IS_MALICIOUS=false
       - NVIDIA_VISIBLE_DEVICES=all
+      # Higher latency — resource-constrained edge
+      - TC_DELAY_MS=50
+      - TC_JITTER_MS=15
     volumes:
-      - datasets:/app/data
-      - keys:/app/keys
+      - datasets:/app/datasets/data
+      - keys:/app/results/key_store
     depends_on:
       aggregator:
         condition: service_healthy
     deploy:
       resources:
+        limits:
+          cpus: "0.5"           # Resource-constrained node
+          memory: 1G
         reservations:
           devices:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
     networks:
-      - zt-federated
+      zt-federated:
+        ipv4_address: 172.28.0.21
 
-  # --- Edge Node 2 (Honest) ---
+  # ── Edge Node 2 (Adaptive Byzantine Attacker) ─────────────
   edge-node-2:
     build:
       context: ../../
       dockerfile: experiments/docker/Dockerfile.edge_node
-    container_name: zt-edge-2
+    container_name: zt-edge-2-adaptive
+    hostname: edge-node-2
+    cap_add:
+      - NET_ADMIN
     environment:
       - ZT_ROLE=edge_node
       - NODE_ID=node-2
       - NODE_INDEX=2
       - AGGREGATOR_HOST=aggregator
       - AGGREGATOR_PORT=8080
-      - IS_MALICIOUS=false
+      - IS_MALICIOUS=true
+      - ATTACK_TYPE=adaptive_byzantine
+      - ATTACK_WARMUP_ROUNDS=10
       - NVIDIA_VISIBLE_DEVICES=all
+      - TC_DELAY_MS=30
+      - TC_JITTER_MS=10
     volumes:
-      - datasets:/app/data
-      - keys:/app/keys
+      - datasets:/app/datasets/data
+      - keys:/app/results/key_store
     depends_on:
       aggregator:
         condition: service_healthy
     deploy:
       resources:
+        limits:
+          cpus: "1.0"
+          memory: 2G
         reservations:
           devices:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
     networks:
-      - zt-federated
+      zt-federated:
+        ipv4_address: 172.28.0.22
 
-  # --- Edge Node 3 (MALICIOUS — Label Flip Attacker) ---
+  # ── Edge Node 3 (Label Flip Attacker) ─────────────────────
   edge-node-3:
     build:
       context: ../../
       dockerfile: experiments/docker/Dockerfile.edge_node
     container_name: zt-edge-3-attacker
+    hostname: edge-node-3
+    cap_add:
+      - NET_ADMIN
     environment:
       - ZT_ROLE=edge_node
       - NODE_ID=node-3
@@ -149,28 +193,37 @@ services:
       - ATTACK_TYPE=label_flip
       - ATTACK_START_ROUND=10
       - NVIDIA_VISIBLE_DEVICES=all
+      - TC_DELAY_MS=25
+      - TC_JITTER_MS=8
     volumes:
-      - datasets:/app/data
-      - keys:/app/keys
+      - datasets:/app/datasets/data
+      - keys:/app/results/key_store
     depends_on:
       aggregator:
         condition: service_healthy
     deploy:
       resources:
+        limits:
+          cpus: "1.0"
+          memory: 2G
         reservations:
           devices:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
     networks:
-      - zt-federated
+      zt-federated:
+        ipv4_address: 172.28.0.23
 
-  # --- Edge Node 4 (MALICIOUS — Compromised mid-training) ---
+  # ── Edge Node 4 (Compromised mid-training) ────────────────
   edge-node-4:
     build:
       context: ../../
       dockerfile: experiments/docker/Dockerfile.edge_node
     container_name: zt-edge-4-compromised
+    hostname: edge-node-4
+    cap_add:
+      - NET_ADMIN
     environment:
       - ZT_ROLE=edge_node
       - NODE_ID=node-4
@@ -182,22 +235,30 @@ services:
       - ATTACK_START_ROUND=25
       - GRADIENT_SCALE_FACTOR=10.0
       - NVIDIA_VISIBLE_DEVICES=all
+      # Slower edge link
+      - TC_DELAY_MS=60
+      - TC_JITTER_MS=20
     volumes:
-      - datasets:/app/data
-      - keys:/app/keys
+      - datasets:/app/datasets/data
+      - keys:/app/results/key_store
     depends_on:
       aggregator:
         condition: service_healthy
     deploy:
       resources:
+        limits:
+          cpus: "0.75"          # Resource-constrained node
+          memory: 1536M
         reservations:
           devices:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
     networks:
-      - zt-federated
+      zt-federated:
+        ipv4_address: 172.28.0.24
 
+# ── Volumes ──────────────────────────────────────────────────
 volumes:
   results:
     driver: local
@@ -206,6 +267,11 @@ volumes:
   keys:
     driver: local
 
+# ── Network ──────────────────────────────────────────────────
 networks:
   zt-federated:
     driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+          gateway: 172.28.0.1

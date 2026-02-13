@@ -60,6 +60,14 @@ attacks:
     behavior: "gradient_scaling"
     scale_factor: 10.0
 
+  - type: "adaptive_byzantine"
+    node_index: 2
+    warmup_rounds: 10
+    initial_magnitude: 0.05
+    max_magnitude: 2.0
+    trust_target: 0.55
+    target_class: 0
+
 # Metrics to collect — IDENTICAL set for fair comparison
 metrics:
   - "global_accuracy"
@@ -71,7 +79,7 @@ metrics:
   - "latency_per_round"
 
 # Experiment repetitions — IDENTICAL
-repetitions: 10
+repetitions: 30
 
 # Output
 output:

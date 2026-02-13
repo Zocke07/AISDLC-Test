@@ -215,9 +215,10 @@ class MetricsCollector:
             if torch.cuda.is_available():
                 hw["gpu_available"] = True
                 hw["gpu_name"] = torch.cuda.get_device_name(0)
-                hw["gpu_memory_mb"] = (
-                    torch.cuda.get_device_properties(0).total_mem / 1024 / 1024
-                )
+                # PyTorch 2.5+ uses 'total_memory' instead of 'total_mem'
+                props = torch.cuda.get_device_properties(0)
+                total_mem = getattr(props, 'total_memory', None) or getattr(props, 'total_mem', 0)
+                hw["gpu_memory_mb"] = total_mem / 1024 / 1024
                 hw["cuda_version"] = torch.version.cuda
         except ImportError:
             pass

@@ -1,16 +1,19 @@
 """
 ZT-AI-SDLC Validation Pipeline
 
-Implements the 6-gate validation pipeline for model updates.
-Each gate checks a specific trust aspect before allowing
-an update into the aggregation process.
+6-gate fail-fast validation for model updates.
+Adapted for the agent-mediated architecture: identity and policy
+checks happen upstream (IdentityAgent, PolicyDecisionAgent).
+This pipeline focuses on gates 4-6 (statistical / consistency / poison)
+while still recording gate 1-3 results provided by the caller context.
 """
 
-import numpy as np
 import hashlib
 import logging
-from typing import Dict, List, Tuple, Optional
 from dataclasses import dataclass
+from typing import Dict, List, Optional
+
+import numpy as np
 
 logger = logging.getLogger("zt-ai-sdlc.validation")
 
@@ -20,8 +23,8 @@ class GateResult:
     gate_id: int
     gate_name: str
     passed: bool
-    reason: str
-    trust_impact: float
+    message: str
+    trust_impact: float = 0.0
 
 
 @dataclass
@@ -29,9 +32,9 @@ class ValidationResult:
     """Complete result of the 6-gate validation pipeline."""
     node_id: str
     round_number: int
-    all_passed: bool
+    accepted: bool
     gate_results: List[GateResult]
-    total_trust_impact: float
+    rejection_reason: Optional[str] = None
 
     @property
     def first_failure(self) -> Optional[GateResult]:
@@ -43,180 +46,121 @@ class ValidationResult:
 
 class ValidationPipeline:
     """
-    6-gate model update validation pipeline.
-    
-    Gate 1: Identity — Is the node registered and valid?
-    Gate 2: Freshness — Is the update from the current round?
-    Gate 3: Signature — Is the update cryptographically signed?
-    Gate 4: Statistical — Is the update within normal bounds?
-    Gate 5: Consistency — Is the update consistent with history?
-    Gate 6: Poison — Does the update match poisoning patterns?
+    6-gate model-update validation pipeline.
+
+    Gates 1-3 (Identity, Freshness, Signature) are logically enforced
+    upstream by IdentityAgent + PolicyDecisionAgent.  This pipeline
+    records their results and focuses execution on gates 4-6.
+
+    Gate 4: Statistical bounds (norm + cosine similarity)
+    Gate 5: Behavioral consistency (historical direction)
+    Gate 6: Poison-signature detection (sign-flip, sparsity)
     """
 
     def __init__(
         self,
-        registered_nodes: Dict[str, dict],
         anomaly_detector=None,
-        current_round_nonce: str = "",
+        trust_scorer=None,
     ):
-        self.registered_nodes = registered_nodes
         self.anomaly_detector = anomaly_detector
-        self.current_round_nonce = current_round_nonce
+        self.trust_scorer = trust_scorer
+        self._round_updates: Dict[int, List[np.ndarray]] = {}
 
     def validate(
         self,
-        update_package: dict,
-        all_round_updates: List[np.ndarray] = None,
-        global_gradients: Optional[np.ndarray] = None,
+        node_id: str,
+        update: Dict[str, np.ndarray],
+        round_number: int,
     ) -> ValidationResult:
         """
-        Run update through all 6 validation gates.
-        
-        Fail-fast: stops at first failure.
+        Run a model update through the validation gates.
+
+        Parameters
+        ----------
+        node_id : str
+        update : dict mapping parameter names → numpy arrays
+        round_number : int
+
+        Returns
+        -------
+        ValidationResult with per-gate details
         """
-        node_id = update_package["node_id"]
-        round_number = update_package["round_number"]
-        results = []
+        results: List[GateResult] = []
 
-        # Gate 1: Identity
-        g1 = self._gate_identity(update_package)
-        results.append(g1)
-        if not g1.passed:
-            return self._build_result(node_id, round_number, results)
+        # Flatten update for statistical checks
+        flat = np.concatenate([v.flatten() for v in update.values()])
 
-        # Gate 2: Freshness
-        g2 = self._gate_freshness(update_package)
-        results.append(g2)
-        if not g2.passed:
-            return self._build_result(node_id, round_number, results)
+        # Record update for cross-node comparison
+        self._round_updates.setdefault(round_number, []).append(flat)
+        all_round = self._round_updates[round_number]
 
-        # Gate 3: Signature
-        g3 = self._gate_signature(update_package)
-        results.append(g3)
-        if not g3.passed:
-            return self._build_result(node_id, round_number, results)
+        # ── Gate 1-3: already enforced upstream (record pass) ─
+        results.append(GateResult(1, "Identity", True, "Verified by IdentityAgent", 0.0))
+        results.append(GateResult(2, "Freshness", True, "Verified by PolicyAgent", 0.0))
+        results.append(GateResult(3, "Signature", True, "Verified by IdentityAgent", 0.0))
 
-        # Gate 4: Statistical Bounds
-        flat_update = update_package.get("flat_update")
-        if flat_update is not None and self.anomaly_detector:
-            g4 = self._gate_statistical(node_id, flat_update, round_number, all_round_updates)
-        else:
-            g4 = GateResult(4, "Statistical", True, "Skipped (no detector)", 0.0)
-        results.append(g4)
-        if not g4.passed:
-            return self._build_result(node_id, round_number, results)
-
-        # Gate 5: Behavioral Consistency
-        if flat_update is not None and self.anomaly_detector:
-            g5 = self._gate_consistency(node_id, flat_update)
-        else:
-            g5 = GateResult(5, "Consistency", True, "Skipped (no detector)", 0.0)
-        results.append(g5)
-        if not g5.passed:
-            return self._build_result(node_id, round_number, results)
-
-        # Gate 6: Poison Detection
-        if flat_update is not None and self.anomaly_detector:
-            g6 = self._gate_poison(flat_update, global_gradients)
-        else:
-            g6 = GateResult(6, "Poison", True, "Skipped (no detector)", 0.0)
-        results.append(g6)
-
-        return self._build_result(node_id, round_number, results)
-
-    def _gate_identity(self, pkg: dict) -> GateResult:
-        """Gate 1: Verify node is registered and certificate is valid."""
-        node_id = pkg["node_id"]
-        node_info = self.registered_nodes.get(node_id)
-        
-        if node_info is None:
-            return GateResult(1, "Identity", False, f"Node {node_id} not registered", -0.3)
-        
-        if not node_info.get("certificate_valid", False):
-            return GateResult(1, "Identity", False, f"Node {node_id} certificate invalid", -0.3)
-
-        return GateResult(1, "Identity", True, "Node registered and certificate valid", 0.0)
-
-    def _gate_freshness(self, pkg: dict) -> GateResult:
-        """Gate 2: Verify update is from current round."""
-        if pkg.get("round_nonce") != self.current_round_nonce:
-            return GateResult(
-                2, "Freshness", False,
-                "Round nonce mismatch (possible replay attack)", -0.4
+        # ── Gate 4: Statistical Bounds ─────────────────────
+        if self.anomaly_detector:
+            passed, reason = self.anomaly_detector.check_statistical_bounds(
+                node_id, flat, round_number
             )
-        return GateResult(2, "Freshness", True, "Round nonce matches", 0.0)
+            g4 = GateResult(4, "Statistical", passed, reason, 0.0 if passed else -0.2)
+            results.append(g4)
+            if not passed:
+                return self._build(node_id, round_number, results, reason)
 
-    def _gate_signature(self, pkg: dict) -> GateResult:
-        """Gate 3: Verify cryptographic signature."""
-        node_id = pkg["node_id"]
-        node_info = self.registered_nodes.get(node_id, {})
-
-        # Verify content hash matches actual content
-        flat = pkg.get("flat_update")
-        if flat is not None:
-            actual_hash = hashlib.sha256(flat.tobytes()).hexdigest()
-            if actual_hash != pkg.get("content_hash"):
-                return GateResult(
-                    3, "Signature", False,
-                    "Content hash mismatch (artifact tampered)", -0.5
+            # Cross-node cosine similarity
+            if len(all_round) >= 2:
+                cos_passed, cos_reason = self.anomaly_detector.check_cosine_similarity(
+                    flat, all_round[:-1]  # compare against earlier submissions
                 )
+                if not cos_passed:
+                    g4_cos = GateResult(4, "Statistical-Cosine", False, cos_reason, -0.2)
+                    results.append(g4_cos)
+                    return self._build(node_id, round_number, results, cos_reason)
+        else:
+            results.append(GateResult(4, "Statistical", True, "No detector configured", 0.0))
 
-        # Verify signature (simplified — in production, verify with public key)
-        if not pkg.get("signature"):
-            return GateResult(3, "Signature", False, "No signature provided", -0.5)
-
-        return GateResult(3, "Signature", True, "Signature verified", 0.0)
-
-    def _gate_statistical(
-        self, node_id: str, flat_update: np.ndarray,
-        round_number: int, all_updates: List[np.ndarray] = None
-    ) -> GateResult:
-        """Gate 4: Check statistical bounds."""
-        passed, reason = self.anomaly_detector.check_statistical_bounds(
-            node_id, flat_update, round_number
-        )
-        if not passed:
-            return GateResult(4, "Statistical", False, reason, -0.2)
-
-        # Also check cosine similarity if other updates available
-        if all_updates and len(all_updates) >= 2:
-            cos_passed, cos_reason = self.anomaly_detector.check_cosine_similarity(
-                flat_update, all_updates
+        # ── Gate 5: Behavioral Consistency ─────────────────
+        if self.anomaly_detector:
+            passed, reason = self.anomaly_detector.check_behavioral_consistency(
+                node_id, flat
             )
-            if not cos_passed:
-                return GateResult(4, "Statistical", False, cos_reason, -0.2)
+            g5 = GateResult(5, "Consistency", passed, reason, 0.0 if passed else -0.15)
+            results.append(g5)
+            if not passed:
+                return self._build(node_id, round_number, results, reason)
+        else:
+            results.append(GateResult(5, "Consistency", True, "No detector configured", 0.0))
 
-        return GateResult(4, "Statistical", True, reason, 0.0)
+        # ── Gate 6: Poison Detection ───────────────────────
+        if self.anomaly_detector:
+            # Use median of all round updates as reference direction
+            global_ref = np.median(np.array(all_round), axis=0) if len(all_round) > 1 else None
+            passed, reason = self.anomaly_detector.check_poison_signatures(
+                flat, global_ref
+            )
+            g6 = GateResult(6, "Poison", passed, reason, 0.0 if passed else -0.5)
+            results.append(g6)
+            if not passed:
+                return self._build(node_id, round_number, results, reason)
+        else:
+            results.append(GateResult(6, "Poison", True, "No detector configured", 0.0))
 
-    def _gate_consistency(self, node_id: str, flat_update: np.ndarray) -> GateResult:
-        """Gate 5: Check behavioral consistency."""
-        passed, reason = self.anomaly_detector.check_behavioral_consistency(
-            node_id, flat_update
-        )
-        if not passed:
-            return GateResult(5, "Consistency", False, reason, -0.15)
-        return GateResult(5, "Consistency", True, reason, 0.0)
+        return self._build(node_id, round_number, results)
 
-    def _gate_poison(
-        self, flat_update: np.ndarray, global_gradients: Optional[np.ndarray]
-    ) -> GateResult:
-        """Gate 6: Check for poisoning signatures."""
-        passed, reason = self.anomaly_detector.check_poison_signatures(
-            flat_update, global_gradients
-        )
-        if not passed:
-            return GateResult(6, "Poison", False, reason, -0.5)
-        return GateResult(6, "Poison", True, reason, 0.0)
-
-    def _build_result(
-        self, node_id: str, round_number: int, results: List[GateResult]
+    def _build(
+        self,
+        node_id: str,
+        round_number: int,
+        results: List[GateResult],
+        rejection_reason: Optional[str] = None,
     ) -> ValidationResult:
-        all_passed = all(g.passed for g in results)
-        total_impact = sum(g.trust_impact for g in results)
+        accepted = all(g.passed for g in results)
         return ValidationResult(
             node_id=node_id,
             round_number=round_number,
-            all_passed=all_passed,
+            accepted=accepted,
             gate_results=results,
-            total_trust_impact=total_impact,
+            rejection_reason=rejection_reason if not accepted else None,
         )

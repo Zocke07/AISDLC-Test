@@ -42,17 +42,17 @@ class CompromisedNodeBehavior:
             self.is_compromised = True
         return self.is_compromised
     
-    def store_normal_behavior(self, update: Dict[str, torch.Tensor]):
+    def store_normal_behavior(self, update: Dict[str, np.ndarray]):
         """Store a normal update for behavioral baseline."""
         self.pre_compromise_updates.append(
-            {k: v.clone() for k, v in update.items()}
+            {k: v.copy() for k, v in update.items()}
         )
     
     def apply_attack(
         self,
-        model_update: Dict[str, torch.Tensor],
+        model_update: Dict[str, np.ndarray],
         current_round: int
-    ) -> Dict[str, torch.Tensor]:
+    ) -> Dict[str, np.ndarray]:
         """
         Apply attack if compromised, otherwise return normal update.
         """
@@ -72,29 +72,29 @@ class CompromisedNodeBehavior:
             raise ValueError(f"Unknown attack type: {self.attack_type}")
     
     def _gradient_scaling(
-        self, update: Dict[str, torch.Tensor]
-    ) -> Dict[str, torch.Tensor]:
+        self, update: Dict[str, np.ndarray]
+    ) -> Dict[str, np.ndarray]:
         """Scale gradients by a large factor."""
         return {k: v * self.scale_factor for k, v in update.items()}
     
     def _noise_injection(
-        self, update: Dict[str, torch.Tensor]
-    ) -> Dict[str, torch.Tensor]:
+        self, update: Dict[str, np.ndarray]
+    ) -> Dict[str, np.ndarray]:
         """Replace gradients with Gaussian noise."""
         return {
-            k: torch.randn_like(v) * self.noise_std
+            k: self.rng.randn(*v.shape).astype(v.dtype) * self.noise_std
             for k, v in update.items()
         }
     
     def _targeted_flip(
-        self, update: Dict[str, torch.Tensor]
-    ) -> Dict[str, torch.Tensor]:
+        self, update: Dict[str, np.ndarray]
+    ) -> Dict[str, np.ndarray]:
         """Negate all gradients to maximize loss."""
         return {k: -v for k, v in update.items()}
     
     def _stealthy_poisoning(
-        self, update: Dict[str, torch.Tensor]
-    ) -> Dict[str, torch.Tensor]:
+        self, update: Dict[str, np.ndarray]
+    ) -> Dict[str, np.ndarray]:
         """
         Add small perturbations that stay within statistical bounds.
         This tests whether Gate 4 and Gate 5 can detect subtle attacks.
@@ -103,8 +103,8 @@ class CompromisedNodeBehavior:
         for key, param in update.items():
             # Add noise calibrated to be JUST under detection threshold
             # sigma_multiplier=3.0, so stay within ~2.5 sigma
-            noise_scale = param.std().item() * 2.0
-            noise = torch.randn_like(param) * noise_scale
+            noise_scale = param.std() * 2.0
+            noise = self.rng.randn(*param.shape).astype(param.dtype) * noise_scale
             poisoned[key] = param + noise
         return poisoned
 

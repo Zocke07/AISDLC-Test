@@ -1,7 +1,7 @@
 """
 ZT-AI-SDLC Artifact Signer
 
-Ed25519-based signing and verification for all artifacts
+Ed25519 signing and verification for all artifacts
 (model weights, gradients, configurations, reports).
 """
 
@@ -12,48 +12,49 @@ from datetime import datetime
 from typing import Optional, Tuple
 from dataclasses import dataclass
 
-logger = logging.getLogger("zt-ai-sdlc.signer")
+from nacl.signing import SigningKey, VerifyKey
+from nacl.encoding import HexEncoder
+from nacl.exceptions import BadSignatureError
 
-# Note: In production, use cryptography library with actual Ed25519.
-# For experimental clarity, we use HMAC-SHA256 as a stand-in that provides
-# the same semantic guarantees (authenticity + integrity).
-# The switch to Ed25519 is a deployment concern, not a research concern.
+logger = logging.getLogger("zt-ai-sdlc.signer")
 
 
 @dataclass
 class ArtifactMetadata:
     """Provenance metadata for a signed artifact."""
     artifact_id: str
-    content_hash: str  # SHA-256 of content
-    signature: str  # HMAC signature
+    content_hash: str          # SHA-256 of content
+    signature: str             # Hex-encoded Ed25519 signature
     creator_id: str
     creation_timestamp: str
-    input_artifact_hashes: list  # Hashes of input artifacts
-    artifact_type: str  # "model", "gradient", "config", "report"
+    input_artifact_hashes: list
+    artifact_type: str         # "model", "gradient", "config", "report"
     trust_score_at_creation: float
 
 
 class ArtifactSigner:
     """
-    Signs and verifies artifacts for integrity and provenance.
-    
-    Every artifact in ZT-AI-SDLC carries:
+    Ed25519-based artifact signing and verification.
+
+    Every artifact carries:
     1. SHA-256 content hash
-    2. Creator signature (Ed25519 semantics via HMAC)
-    3. Provenance metadata (creator, timestamp, inputs, trust score)
+    2. Ed25519 creator signature (detached, over the content hash)
+    3. Provenance metadata
     """
 
-    def __init__(self, signing_keys: dict = None):
-        """
-        Args:
-            signing_keys: Dict mapping entity_id → secret_key (bytes)
-        """
-        self.signing_keys = signing_keys or {}
+    def __init__(self):
+        self._signing_keys: dict[str, SigningKey] = {}
+        self._verify_keys: dict[str, VerifyKey] = {}
         self._artifact_counter = 0
 
-    def register_entity(self, entity_id: str, secret_key: bytes):
-        """Register an entity's signing key."""
-        self.signing_keys[entity_id] = secret_key
+    def register_entity(self, entity_id: str, signing_key: SigningKey):
+        """Register an entity's Ed25519 keypair for signing."""
+        self._signing_keys[entity_id] = signing_key
+        self._verify_keys[entity_id] = signing_key.verify_key
+
+    def register_verify_key(self, entity_id: str, verify_key: VerifyKey):
+        """Register only the public key (for verification-only peers)."""
+        self._verify_keys[entity_id] = verify_key
 
     def sign_artifact(
         self,
@@ -63,38 +64,29 @@ class ArtifactSigner:
         input_hashes: list = None,
         trust_score: float = 1.0,
     ) -> Optional[ArtifactMetadata]:
-        """
-        Sign an artifact's content and produce provenance metadata.
-        
-        Returns ArtifactMetadata with hash, signature, and provenance chain.
-        """
-        if creator_id not in self.signing_keys:
+        """Sign artifact content and produce provenance metadata."""
+        sk = self._signing_keys.get(creator_id)
+        if sk is None:
             logger.error(f"No signing key registered for {creator_id}")
             return None
 
-        # Compute content hash
         content_hash = hashlib.sha256(content).hexdigest()
 
-        # Compute signature (HMAC-SHA256 as Ed25519 stand-in)
-        import hmac
-        signature = hmac.new(
-            self.signing_keys[creator_id],
-            content_hash.encode(),
-            hashlib.sha256,
-        ).hexdigest()
+        # Ed25519 detached signature over the content hash
+        sig_bytes = sk.sign(content_hash.encode()).signature
+        signature_hex = sig_bytes.hex()
 
         self._artifact_counter += 1
         metadata = ArtifactMetadata(
             artifact_id=f"ART-{self._artifact_counter:06d}",
             content_hash=content_hash,
-            signature=signature,
+            signature=signature_hex,
             creator_id=creator_id,
             creation_timestamp=datetime.utcnow().isoformat(),
             input_artifact_hashes=input_hashes or [],
             artifact_type=artifact_type,
             trust_score_at_creation=trust_score,
         )
-
         logger.info(
             f"Signed artifact {metadata.artifact_id} "
             f"(type={artifact_type}, creator={creator_id})"
@@ -105,35 +97,25 @@ class ArtifactSigner:
         self, content: bytes, metadata: ArtifactMetadata
     ) -> Tuple[bool, str]:
         """
-        Verify artifact integrity and authenticity.
-        
-        Checks:
-        1. Content hash matches declared hash
-        2. Signature is valid for the declared creator
-        
-        Returns:
-            (valid, reason)
+        Verify artifact integrity (hash) and authenticity (Ed25519 sig).
         """
-        # Check 1: Content hash
+        # 1. Content hash
         actual_hash = hashlib.sha256(content).hexdigest()
         if actual_hash != metadata.content_hash:
             return False, (
                 f"Content hash mismatch: expected {metadata.content_hash}, "
-                f"got {actual_hash} (artifact may have been tampered)"
+                f"got {actual_hash}"
             )
 
-        # Check 2: Signature
-        if metadata.creator_id not in self.signing_keys:
+        # 2. Ed25519 signature
+        vk = self._verify_keys.get(metadata.creator_id)
+        if vk is None:
             return False, f"Unknown creator: {metadata.creator_id}"
 
-        import hmac as hmac_mod
-        expected_sig = hmac_mod.new(
-            self.signing_keys[metadata.creator_id],
-            metadata.content_hash.encode(),
-            hashlib.sha256,
-        ).hexdigest()
+        try:
+            sig_bytes = bytes.fromhex(metadata.signature)
+            vk.verify(metadata.content_hash.encode(), sig_bytes)
+        except (BadSignatureError, ValueError):
+            return False, "Ed25519 signature verification failed"
 
-        if not hmac_mod.compare_digest(metadata.signature, expected_sig):
-            return False, "Signature verification failed (artifact not authentic)"
-
-        return True, "Artifact verified: hash and signature valid"
+        return True, "Artifact verified: hash and Ed25519 signature valid"

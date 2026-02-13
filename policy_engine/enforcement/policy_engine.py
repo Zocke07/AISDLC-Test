@@ -136,6 +136,12 @@ class PolicyEngine:
         rules = policy_data.get("rules", {})
         known_agents = rules.get("known_agents", {}).get("whitelist", [])
 
+        # For agent actions, check agent_id against whitelist
+        # For node actions (submit_update), this policy doesn't apply - node auth is in update_validation
+        if request.action in ("submit_update", "register_node"):
+            # Node actions are validated by other policies, not agent auth
+            return None
+
         # Check if agent is in whitelist
         if request.agent_id not in known_agents:
             return PolicyDecision(

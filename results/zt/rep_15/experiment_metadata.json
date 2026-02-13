@@ -1,0 +1,145 @@
+{
+  "name": "zt-ai-sdlc-cicids2017",
+  "config": {
+    "experiment": {
+      "name": "zt-ai-sdlc-cicids2017",
+      "description": "ZT-AI-SDLC federated learning with full Zero-Trust pipeline",
+      "framework": "zt-ai-sdlc",
+      "seed": 42
+    },
+    "topology": {
+      "num_nodes": 5,
+      "aggregation_method": "trust_weighted",
+      "num_rounds": 50,
+      "local_epochs": 2,
+      "min_nodes_per_round": 3,
+      "byzantine_tolerance": 1
+    },
+    "model": {
+      "type": "mlp",
+      "input_dim": 78,
+      "hidden_dims": [
+        128,
+        64
+      ],
+      "output_dim": 15,
+      "activation": "relu",
+      "dropout": 0.2
+    },
+    "training": {
+      "learning_rate": 0.01,
+      "batch_size": 64,
+      "optimizer": "sgd",
+      "momentum": 0.9
+    },
+    "dataset": {
+      "name": "cicids2017",
+      "partition_strategy": "dirichlet",
+      "dirichlet_alpha": 0.5,
+      "validation_split": 0.2,
+      "test_split": 0.1,
+      "normalize": true,
+      "feature_selection": "all"
+    },
+    "zero_trust": {
+      "enabled": true,
+      "trust": {
+        "alpha": 0.7,
+        "initial_node_trust": 0.6,
+        "full_threshold": 0.8,
+        "restricted_threshold": 0.5,
+        "integrity_weight": 0.4,
+        "consistency_weight": 0.35,
+        "availability_weight": 0.25,
+        "decay_rate": 0.02
+      },
+      "validation": {
+        "gate_1_identity": true,
+        "gate_2_freshness": true,
+        "gate_3_signature": true,
+        "gate_4_statistical": {
+          "enabled": true,
+          "sigma_multiplier": 3.0,
+          "cosine_threshold": 0.1
+        },
+        "gate_5_consistency": {
+          "enabled": true,
+          "kl_threshold": 2.0,
+          "history_window": 5
+        },
+        "gate_6_poison": {
+          "enabled": true
+        }
+      },
+      "aggregation": {
+        "method": "trust_weighted",
+        "krum_prefilter": true,
+        "krum_byzantine_estimate": 1
+      },
+      "identity": {
+        "certificate_ttl_hours": 24,
+        "agent_jwt_ttl_seconds": 3600,
+        "artifact_signing": true
+      }
+    },
+    "attacks": [
+      {
+        "type": "model_poisoning",
+        "node_index": 3,
+        "method": "label_flip",
+        "start_round": 10,
+        "end_round": 50,
+        "flip_ratio": 1.0,
+        "target_class": 0
+      },
+      {
+        "type": "compromised_node",
+        "node_index": 4,
+        "compromise_round": 25,
+        "behavior": "gradient_scaling",
+        "scale_factor": 10.0
+      },
+      {
+        "type": "adaptive_byzantine",
+        "node_index": 2,
+        "warmup_rounds": 10,
+        "initial_magnitude": 0.05,
+        "max_magnitude": 2.0,
+        "trust_target": 0.55,
+        "target_class": 0
+      }
+    ],
+    "metrics": [
+      "global_accuracy",
+      "per_class_accuracy",
+      "global_loss",
+      "detection_rate",
+      "false_positive_rate",
+      "trust_score_trajectory",
+      "model_integrity_hash",
+      "accuracy_degradation",
+      "latency_per_round",
+      "gate_pass_fail_counts",
+      "trust_score_variance"
+    ],
+    "repetitions": 30,
+    "output": {
+      "directory": "results/zt",
+      "save_checkpoints": true,
+      "checkpoint_interval": 10,
+      "save_trust_history": true,
+      "save_gate_logs": true,
+      "save_audit_trail": true
+    }
+  },
+  "start_time": "2026-02-13T07:27:29.148130",
+  "hardware": {
+    "gpu_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "gpu_memory_mb": 6140.5,
+    "cuda_version": "12.1"
+  },
+  "end_time": "2026-02-13T07:27:37.273170",
+  "duration_seconds": 8.12503957748413,
+  "total_rounds": 50
+}

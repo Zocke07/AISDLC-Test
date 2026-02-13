@@ -1,49 +1,36 @@
-# ZT-AI-SDLC Aggregation Server
-# GPU-enabled container for central aggregation on NVIDIA RTX 4000 Ada
+# ZT-AI-SDLC Aggregator Container
 FROM nvidia/cuda:12.2.0-runtime-ubuntu22.04
 
-LABEL maintainer="ZT-AI-SDLC Research"
-LABEL description="Aggregation server with Zero-Trust validation pipeline"
-
-# System dependencies
+# System dependencies + iproute2 for tc netem
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    python3.10 \
-    python3-pip \
-    python3.10-dev \
-    && rm -rf /var/lib/apt/lists/*
-
-# Set Python 3.10 as default
-RUN ln -sf /usr/bin/python3.10 /usr/bin/python
+    python3.10 python3-pip iproute2 && \
+    rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# Install Python dependencies
+# Python dependencies
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip3 install --no-cache-dir -r requirements.txt
 
-# Copy framework code
-COPY policy_engine/ ./policy_engine/
-COPY trust_engine/ ./trust_engine/
-COPY identity/ ./identity/
-COPY federated/ ./federated/
-COPY experiments/ ./experiments/
-COPY traceability/ ./traceability/
+# Copy full framework (aggregator runs experiment orchestration)
+COPY identity/       /app/identity/
+COPY federated/      /app/federated/
+COPY trust_engine/   /app/trust_engine/
+COPY policy_engine/  /app/policy_engine/
+COPY traceability/   /app/traceability/
+COPY agent/          /app/agent/
+COPY services/       /app/services/
+COPY experiments/    /app/experiments/
+COPY datasets/       /app/datasets/
+COPY baseline/       /app/baseline/
 
-# Copy experiment configuration
-COPY experiments/configs/ ./configs/
+# Apply tc netem at container start (if TC_DELAY_MS is set)
+COPY experiments/docker/entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh
 
-# Environment variables
-ENV PYTHONUNBUFFERED=1
-ENV ZT_ROLE=aggregator
-ENV ZT_TRUST_ALPHA=0.7
-ENV ZT_FULL_TRUST_THRESHOLD=0.8
-ENV ZT_RESTRICTED_TRUST_THRESHOLD=0.5
-ENV CUDA_VISIBLE_DEVICES=0
+EXPOSE 8080
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
-    CMD python -c "import torch; assert torch.cuda.is_available()" || exit 1
-
-# Run aggregation server
-ENTRYPOINT ["python", "-m", "experiments.run_experiment"]
-CMD ["--config", "configs/experiment_zt.yaml", "--role", "aggregator"]
+ENTRYPOINT ["/app/entrypoint.sh"]
+CMD ["python3", "-m", "experiments.run_experiment", \
+     "--config", "experiments/configs/experiment_zt.yaml", \
+     "--role", "aggregator"]
